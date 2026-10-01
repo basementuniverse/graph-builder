@@ -39,6 +39,10 @@ export type GraphBuilderEventMap<
     to: TNodeData | undefined;
     node: Node<TNodeData, TPortData>;
   };
+  nodeUpdated: {
+    nodeId: string;
+    node: Node<TNodeData, TPortData>;
+  };
   nodeSelected: {
     nodeId: string | null;
   };
@@ -65,6 +69,9 @@ export type GraphBuilderEventMap<
   edgeDataUpdated: {
     from: TEdgeData | undefined;
     to: TEdgeData | undefined;
+    edge: Edge<TEdgeData>;
+  };
+  edgeUpdated: {
     edge: Edge<TEdgeData>;
   };
   edgeConnectionRejected: {

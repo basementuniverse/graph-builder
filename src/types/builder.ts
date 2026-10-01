@@ -42,6 +42,23 @@ export type GraphBuilderOptions<
   callbacks?: GraphBuilderCallbacks;
   capabilities?: GraphBuilderCapabilities;
   allowSelfConnection?: boolean;
+
+  /**
+   * Allow input ports to accept more than one incoming edge.
+   *
+   * Can be overridden per port via `Port.allowMultipleIncomingEdges`.
+   *
+   * Defaults to false.
+   */
+  allowMultipleIncomingEdges?: boolean;
+
+  /**
+   * Ratio of canvas backing-store pixels to CSS pixels.
+   *
+   * Leave undefined to follow `window.devicePixelRatio` (including changes,
+   * e.g. when the window moves to a different monitor).
+   */
+  pixelRatio?: number;
   canConnectPorts?: (params: {
     fromNode: Node<TNodeData, TPortData>;
     fromPort: Port<TPortData>;
@@ -64,6 +81,8 @@ export type RequiredGraphBuilderOptions<TNodeData, TEdgeData, TPortData> = {
   showGrid: boolean;
   autoStart: boolean;
   allowSelfConnection: boolean;
+  allowMultipleIncomingEdges: boolean;
+  pixelRatio?: number;
   canConnectPorts?: GraphBuilderOptions<
     TNodeData,
     TEdgeData,

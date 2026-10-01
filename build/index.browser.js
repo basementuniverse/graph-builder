@@ -1993,334 +1993,342 @@ Debug.DEFAULT_OPTIONS = {
     }
   });
 
-  // node_modules/@basementuniverse/input-manager/build/index.js
+  // ../game-components/input-manager/build/index.js
   var require_build5 = __commonJS({
-    "node_modules/@basementuniverse/input-manager/build/index.js"(exports, module) {
-      (function webpackUniversalModuleDefinition(root, factory) {
-        if (typeof exports === "object" && typeof module === "object")
-          module.exports = factory();
-        else if (typeof define === "function" && define.amd)
-          define([], factory);
-        else {
-          var a = factory();
-          for (var i in a) (typeof exports === "object" ? exports : root)[i] = a[i];
-        }
-      })(self, () => {
-        return (
-          /******/
-          (() => {
-            var __webpack_modules__ = {
-              /***/
-              "./node_modules/@basementuniverse/vec/vec.js": (
-                /*!***************************************************!*\
-                  !*** ./node_modules/@basementuniverse/vec/vec.js ***!
-                  \***************************************************/
-                /***/
-                ((module) => {
-                  eval("/**\n * @overview A small vector and matrix library\n * @author Gordon Larrigan\n */\n\nconst _vec_times = (f, n) => Array(n).fill(0).map((_, i) => f(i));\nconst _vec_chunk = (a, n) => _vec_times(i => a.slice(i * n, i * n + n), Math.ceil(a.length / n));\nconst _vec_dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);\nconst _vec_is_vec2 = a => typeof a === 'object' && 'x' in a && 'y' in a;\nconst _vec_is_vec3 = a => typeof a === 'object' && 'x' in a && 'y' in a && 'z' in a;\n\n/**\n * A 2d vector\n * @typedef {Object} vec2\n * @property {number} x The x component of the vector\n * @property {number} y The y component of the vector\n */\n\n/**\n * Create a new 2d vector\n * @param {number|vec2} [x] The x component of the vector, or a vector to copy\n * @param {number} [y] The y component of the vector\n * @return {vec2} A new 2d vector\n * @example <caption>various ways to initialise a vector</caption>\n * let a = vec2(3, 2); // (3, 2)\n * let b = vec2(4);    // (4, 4)\n * let c = vec2(a);    // (3, 2)\n * let d = vec2();     // (0, 0)\n */\nconst vec2 = (x, y) => {\n  if (!x && !y) {\n    return { x: 0, y: 0 };\n  }\n  if (_vec_is_vec2(x)) {\n    return { x: x.x || 0, y: x.y || 0 };\n  }\n  return { x: x, y: y ?? x };\n};\n\n/**\n * Get the components of a vector as an array\n * @param {vec2} a The vector to get components from\n * @return {Array<number>} The vector components as an array\n */\nvec2.components = a => [a.x, a.y];\n\n/**\n * Create a vector from an array of components\n * @param {Array<number>} components The components of the vector\n * @return {vec2} A new vector\n */\nvec2.fromComponents = components => vec2(...components.slice(0, 2));\n\n/**\n * Return a unit vector (1, 0)\n * @return {vec2} A unit vector (1, 0)\n */\nvec2.ux = () => vec2(1, 0);\n\n/**\n * Return a unit vector (0, 1)\n * @return {vec2} A unit vector (0, 1)\n */\nvec2.uy = () => vec2(0, 1);\n\n/**\n * Add vectors\n * @param {vec2} a Vector a\n * @param {vec2|number} b Vector or scalar b\n * @return {vec2} a + b\n */\nvec2.add = (a, b) => ({ x: a.x + (b.x ?? b), y: a.y + (b.y ?? b) });\n\n/**\n * Subtract vectors\n * @param {vec2} a Vector a\n * @param {vec2|number} b Vector or scalar b\n * @return {vec2} a - b\n */\nvec2.sub = (a, b) => ({ x: a.x - (b.x ?? b), y: a.y - (b.y ?? b) });\n\n/**\n * Scale a vector\n * @param {vec2} a Vector a\n * @param {vec2|number} b Vector or scalar b\n * @return {vec2} a * b\n */\nvec2.mul = (a, b) => ({ x: a.x * (b.x ?? b), y: a.y * (b.y ?? b) });\n\n/**\n * Scale a vector by a scalar, alias for vec2.mul\n * @param {vec2} a Vector a\n * @param {number} b Scalar b\n * @return {vec2} a * b\n */\nvec2.scale = (a, b) => vec2.mul(a, b);\n\n/**\n * Divide a vector\n * @param {vec2} a Vector a\n * @param {vec2|number} b Vector or scalar b\n * @return {vec2} a / b\n */\nvec2.div = (a, b) => ({ x: a.x / (b.x ?? b), y: a.y / (b.y ?? b) });\n\n/**\n * Get the length of a vector\n * @param {vec2} a Vector a\n * @return {number} |a|\n */\nvec2.len = a => Math.sqrt(a.x * a.x + a.y * a.y);\n\n/**\n * Get the length of a vector using taxicab geometry\n * @param {vec2} a Vector a\n * @return {number} |a|\n */\nvec2.manhattan = a => Math.abs(a.x) + Math.abs(a.y);\n\n/**\n * Normalise a vector\n * @param {vec2} a The vector to normalise\n * @return {vec2} ^a\n */\nvec2.nor = a => {\n  let len = vec2.len(a);\n  return len ? { x: a.x / len, y: a.y / len } : vec2();\n};\n\n/**\n * Get a dot product of vectors\n * @param {vec2} a Vector a\n * @param {vec2} b Vector b\n * @return {number} a \u2219 b\n */\nvec2.dot = (a, b) => a.x * b.x + a.y * b.y;\n\n/**\n * Rotate a vector by r radians\n * @param {vec2} a The vector to rotate\n * @param {number} r The angle to rotate by, measured in radians\n * @return {vec2} A rotated vector\n */\nvec2.rot = (a, r) => {\n  let s = Math.sin(r),\n    c = Math.cos(r);\n  return { x: c * a.x - s * a.y, y: s * a.x + c * a.y };\n};\n\n/**\n * Fast method to rotate a vector by -90, 90 or 180 degrees\n * @param {vec2} a The vector to rotate\n * @param {number} r 1 for 90 degrees (cw), -1 for -90 degrees (ccw), 2 or -2 for 180 degrees\n * @return {vec2} A rotated vector\n */\nvec2.rotf = (a, r) => {\n  switch (r) {\n    case 1: return vec2(a.y, -a.x);\n    case -1: return vec2(-a.y, a.x);\n    case 2: case -2: return vec2(-a.x, -a.y);\n    default: return a;\n  }\n};\n\n/**\n * Scalar cross product of two vectors\n * @param {vec2} a Vector a\n * @param {vec2} b Vector b\n * @return {number} a \xD7 b\n */\nvec2.cross = (a, b) => {\n  return a.x * b.y - a.y * b.x;\n};\n\n/**\n * Check if two vectors are equal\n * @param {vec2} a Vector a\n * @param {vec2} b Vector b\n * @return {boolean} True if vectors a and b are equal, false otherwise\n */\nvec2.eq = (a, b) => a.x === b.x && a.y === b.y;\n\n/**\n * Get the angle of a vector\n * @param {vec2} a Vector a\n * @return {number} The angle of vector a in radians\n */\nvec2.rad = a => Math.atan2(a.y, a.x);\n\n/**\n * Copy a vector\n * @param {vec2} a The vector to copy\n * @return {vec2} A copy of vector a\n */\nvec2.cpy = a => vec2(a);\n\n/**\n * A function to call on each component of a 2d vector\n * @callback vec2MapCallback\n * @param {number} value The component value\n * @param {'x' | 'y'} label The component label (x or y)\n * @return {number} The mapped component\n */\n\n/**\n * Call a function on each component of a vector and build a new vector from the results\n * @param {vec2} a Vector a\n * @param {vec2MapCallback} f The function to call on each component of the vector\n * @return {vec2} Vector a mapped through f\n */\nvec2.map = (a, f) => ({ x: f(a.x, 'x'), y: f(a.y, 'y') });\n\n/**\n * Convert a vector into a string\n * @param {vec2} a The vector to convert\n * @param {string} [s=', '] The separator string\n * @return {string} A string representation of the vector\n */\nvec2.str = (a, s = ', ') => `${a.x}${s}${a.y}`;\n\n/**\n * Swizzle a vector with a string of component labels\n *\n * The string can contain:\n * - `x` or `y`\n * - `u` or `v` (aliases for `x` and `y`, respectively)\n * - `X`, `Y`, `U`, `V` (negated versions of the above)\n * - `0` or `1` (these will be passed through unchanged)\n * - `.` to return the component that would normally be at this position (or 0)\n *\n * Any other characters will default to 0\n * @param {vec2} a The vector to swizzle\n * @param {string} [s='..'] The swizzle string\n * @return {Array<number>} The swizzled components\n * @example <caption>swizzling a vector</caption>\n * let a = vec2(3, -2);\n * vec2.swiz(a, 'x');    // [3]\n * vec2.swiz(a, 'yx');   // [-2, 3]\n * vec2.swiz(a, 'xY');   // [3, 2]\n * vec2.swiz(a, 'Yy');   // [2, -2]\n * vec2.swiz(a, 'x.x');  // [3, -2, 3]\n * vec2.swiz(a, 'y01x'); // [-2, 0, 1, 3]\n */\nvec2.swiz = (a, s = '..') => {\n  const result = [];\n  s.split('').forEach((c, i) => {\n    switch (c) {\n      case 'x': case 'u': result.push(a.x); break;\n      case 'y': case 'v': result.push(a.y); break;\n      case 'X': case 'U': result.push(-a.x); break;\n      case 'Y': case 'V': result.push(-a.y); break;\n      case '0': result.push(0); break;\n      case '1': result.push(1); break;\n      case '.': result.push([a.x, a.y][i] ?? 0); break;\n      default: result.push(0);\n    }\n  });\n  return result;\n};\n\n/**\n * Polar coordinates for a 2d vector\n * @typedef {Object} polarCoordinates2d\n * @property {number} r The magnitude (radius) of the vector\n * @property {number} theta The angle of the vector\n */\n\n/**\n * Convert a vector into polar coordinates\n * @param {vec2} a The vector to convert\n * @return {polarCoordinates2d} The magnitude and angle of the vector\n */\nvec2.polar = a => ({ r: vec2.len(a), theta: Math.atan2(a.y, a.x) });\n\n/**\n * Convert polar coordinates into a vector\n * @param {number} r The magnitude (radius) of the vector\n * @param {number} theta The angle of the vector\n * @return {vec2} A vector with the given angle and magnitude\n */\nvec2.fromPolar = (r, theta) => vec2(r * Math.cos(theta), r * Math.sin(theta));\n\n/**\n * A 3d vector\n * @typedef {Object} vec3\n * @property {number} x The x component of the vector\n * @property {number} y The y component of the vector\n * @property {number} z The z component of the vector\n */\n\n/**\n * Create a new 3d vector\n * @param {number|vec3|vec2} [x] The x component of the vector, or a vector to copy\n * @param {number} [y] The y component of the vector, or the z component if x is a vec2\n * @param {number} [z] The z component of the vector\n * @return {vec3} A new 3d vector\n * @example <caption>various ways to initialise a vector</caption>\n * let a = vec3(3, 2, 1);       // (3, 2, 1)\n * let b = vec3(4, 5);          // (4, 5, 0)\n * let c = vec3(6);             // (6, 6, 6)\n * let d = vec3(a);             // (3, 2, 1)\n * let e = vec3();              // (0, 0, 0)\n * let f = vec3(vec2(1, 2), 3); // (1, 2, 3)\n * let g = vec3(vec2(4, 5));    // (4, 5, 0)\n */\nconst vec3 = (x, y, z) => {\n  if (!x && !y && !z) {\n    return { x: 0, y: 0, z: 0 };\n  }\n  if (_vec_is_vec3(x)) {\n    return { x: x.x || 0, y: x.y || 0, z: x.z || 0 };\n  }\n  if (_vec_is_vec2(x)) {\n    return { x: x.x || 0, y: x.y || 0, z: y || 0 };\n  }\n  return { x: x, y: y ?? x, z: z ?? x };\n};\n\n/**\n * Get the components of a vector as an array\n * @param {vec3} a The vector to get components from\n * @return {Array<number>} The vector components as an array\n */\nvec3.components = a => [a.x, a.y, a.z];\n\n/**\n * Create a vector from an array of components\n * @param {Array<number>} components The components of the vector\n * @return {vec3} A new vector\n */\nvec3.fromComponents = components => vec3(...components.slice(0, 3));\n\n/**\n * Return a unit vector (1, 0, 0)\n * @return {vec3} A unit vector (1, 0, 0)\n */\nvec3.ux = () => vec3(1, 0, 0);\n\n/**\n * Return a unit vector (0, 1, 0)\n * @return {vec3} A unit vector (0, 1, 0)\n */\nvec3.uy = () => vec3(0, 1, 0);\n\n/**\n * Return a unit vector (0, 0, 1)\n * @return {vec3} A unit vector (0, 0, 1)\n */\nvec3.uz = () => vec3(0, 0, 1);\n\n/**\n * Add vectors\n * @param {vec3} a Vector a\n * @param {vec3|number} b Vector or scalar b\n * @return {vec3} a + b\n */\nvec3.add = (a, b) => ({ x: a.x + (b.x ?? b), y: a.y + (b.y ?? b), z: a.z + (b.z ?? b) });\n\n/**\n * Subtract vectors\n * @param {vec3} a Vector a\n * @param {vec3|number} b Vector or scalar b\n * @return {vec3} a - b\n */\nvec3.sub = (a, b) => ({ x: a.x - (b.x ?? b), y: a.y - (b.y ?? b), z: a.z - (b.z ?? b) });\n\n/**\n * Scale a vector\n * @param {vec3} a Vector a\n * @param {vec3|number} b Vector or scalar b\n * @return {vec3} a * b\n */\nvec3.mul = (a, b) => ({ x: a.x * (b.x ?? b), y: a.y * (b.y ?? b), z: a.z * (b.z ?? b) });\n\n/**\n * Scale a vector by a scalar, alias for vec3.mul\n * @param {vec3} a Vector a\n * @param {number} b Scalar b\n * @return {vec3} a * b\n */\nvec3.scale = (a, b) => vec3.mul(a, b);\n\n/**\n * Divide a vector\n * @param {vec3} a Vector a\n * @param {vec3|number} b Vector or scalar b\n * @return {vec3} a / b\n */\nvec3.div = (a, b) => ({ x: a.x / (b.x ?? b), y: a.y / (b.y ?? b), z: a.z / (b.z ?? b) });\n\n/**\n * Get the length of a vector\n * @param {vec3} a Vector a\n * @return {number} |a|\n */\nvec3.len = a => Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);\n\n/**\n * Get the length of a vector using taxicab geometry\n * @param {vec3} a Vector a\n * @return {number} |a|\n */\nvec3.manhattan = a => Math.abs(a.x) + Math.abs(a.y) + Math.abs(a.z);\n\n/**\n * Normalise a vector\n * @param {vec3} a The vector to normalise\n * @return {vec3} ^a\n */\nvec3.nor = a => {\n  let len = vec3.len(a);\n  return len ? { x: a.x / len, y: a.y / len, z: a.z / len } : vec3();\n};\n\n/**\n * Get a dot product of vectors\n * @param {vec3} a Vector a\n * @param {vec3} b Vector b\n * @return {number} a \u2219 b\n */\nvec3.dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;\n\n/**\n * Rotate a vector using a rotation matrix\n * @param {vec3} a The vector to rotate\n * @param {mat} m The rotation matrix\n * @return {vec3} A rotated vector\n */\nvec3.rot = (a, m) => vec3(\n  vec3.dot(vec3.fromComponents(mat.row(m, 1)), a),\n  vec3.dot(vec3.fromComponents(mat.row(m, 2)), a),\n  vec3.dot(vec3.fromComponents(mat.row(m, 3)), a)\n);\n\n/**\n * Rotate a vector by r radians around the x axis\n * @param {vec3} a The vector to rotate\n * @param {number} r The angle to rotate by, measured in radians\n * @return {vec3} A rotated vector\n */\nvec3.rotx = (a, r) => vec3(\n  a.x,\n  a.y * Math.cos(r) - a.z * Math.sin(r),\n  a.y * Math.sin(r) + a.z * Math.cos(r)\n);\n\n/**\n * Rotate a vector by r radians around the y axis\n * @param {vec3} a The vector to rotate\n * @param {number} r The angle to rotate by, measured in radians\n * @return {vec3} A rotated vector\n */\nvec3.roty = (a, r) => vec3(\n  a.x * Math.cos(r) + a.z * Math.sin(r),\n  a.y,\n  -a.x * Math.sin(r) + a.z * Math.cos(r)\n);\n\n/**\n * Rotate a vector by r radians around the z axis\n * @param {vec3} a The vector to rotate\n * @param {number} r The angle to rotate by, measured in radians\n * @return {vec3} A rotated vector\n */\nvec3.rotz = (a, r) => vec3(\n  a.x * Math.cos(r) - a.y * Math.sin(r),\n  a.x * Math.sin(r) + a.y * Math.cos(r),\n  a.z\n);\n\n/**\n * Rotate a vector using a quaternion\n * @param {vec3} a The vector to rotate\n * @param {Array<number>} q The quaternion to rotate by\n * @return {vec3} A rotated vector\n */\nvec3.rotq = (v, q) => {\n  if (q.length !== 4) {\n    return vec3();\n  }\n\n  const d = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);\n  if (d === 0) {\n    return vec3();\n  }\n\n  const uq = [q[0] / d, q[1] / d, q[2] / d, q[3] / d];\n  const u = vec3(...uq.slice(0, 3));\n  const s = uq[3];\n  return vec3.add(\n    vec3.add(\n      vec3.mul(u, 2 * vec3.dot(u, v)),\n      vec3.mul(v, s * s - vec3.dot(u, u))\n    ),\n    vec3.mul(vec3.cross(u, v), 2 * s)\n  );\n};\n\n/**\n * Rotate a vector using Euler angles\n * @param {vec3} a The vector to rotate\n * @param {vec3} e The Euler angles to rotate by\n * @return {vec3} A rotated vector\n */\nvec3.rota = (a, e) => vec3.rotz(vec3.roty(vec3.rotx(a, e.x), e.y), e.z);\n\n/**\n * Get the cross product of vectors\n * @param {vec3} a Vector a\n * @param {vec3} b Vector b\n * @return {vec3} a \xD7 b\n */\nvec3.cross = (a, b) => vec3(\n  a.y * b.z - a.z * b.y,\n  a.z * b.x - a.x * b.z,\n  a.x * b.y - a.y * b.x\n);\n\n/**\n * Check if two vectors are equal\n * @param {vec3} a Vector a\n * @param {vec3} b Vector b\n * @return {boolean} True if vectors a and b are equal, false otherwise\n */\nvec3.eq = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z;\n\n/**\n * Get the angle of a vector from the x axis\n * @param {vec3} a Vector a\n * @return {number} The angle of vector a in radians\n */\nvec3.radx = a => Math.atan2(a.z, a.y);\n\n/**\n * Get the angle of a vector from the y axis\n * @param {vec3} a Vector a\n * @return {number} The angle of vector a in radians\n */\nvec3.rady = a => Math.atan2(a.x, a.y);\n\n/**\n * Get the angle of a vector from the z axis\n * @param {vec3} a Vector a\n * @return {number} The angle of vector a in radians\n */\nvec3.radz = a => Math.atan2(a.y, a.z);\n\n/**\n * Copy a vector\n * @param {vec3} a The vector to copy\n * @return {vec3} A copy of vector a\n */\nvec3.cpy = a => vec3(a);\n\n/**\n * A function to call on each component of a 3d vector\n * @callback vec3MapCallback\n * @param {number} value The component value\n * @param {'x' | 'y' | 'z'} label The component label (x, y or z)\n * @return {number} The mapped component\n */\n\n/**\n * Call a function on each component of a vector and build a new vector from the results\n * @param {vec3} a Vector a\n * @param {vec3MapCallback} f The function to call on each component of the vector\n * @return {vec3} Vector a mapped through f\n */\nvec3.map = (a, f) => ({ x: f(a.x, 'x'), y: f(a.y, 'y'), z: f(a.z, 'z') });\n\n/**\n * Convert a vector into a string\n * @param {vec3} a The vector to convert\n * @param {string} [s=', '] The separator string\n * @return {string} A string representation of the vector\n */\nvec3.str = (a, s = ', ') => `${a.x}${s}${a.y}${s}${a.z}`;\n\n/**\n * Swizzle a vector with a string of component labels\n *\n * The string can contain:\n * - `x`, `y` or `z`\n * - `u`, `v` or `w` (aliases for `x`, `y` and `z`, respectively)\n * - `r`, `g` or `b` (aliases for `x`, `y` and `z`, respectively)\n * - `X`, `Y`, `Z`, `U`, `V`, `W`, `R`, `G`, `B` (negated versions of the above)\n * - `0` or `1` (these will be passed through unchanged)\n * - `.` to return the component that would normally be at this position (or 0)\n *\n * Any other characters will default to 0\n * @param {vec3} a The vector to swizzle\n * @param {string} [s='...'] The swizzle string\n * @return {Array<number>} The swizzled components\n * @example <caption>swizzling a vector</caption>\n * let a = vec3(3, -2, 1);\n * vec3.swiz(a, 'x');     // [3]\n * vec3.swiz(a, 'zyx');   // [1, -2, 3]\n * vec3.swiz(a, 'xYZ');   // [3, 2, -1]\n * vec3.swiz(a, 'Zzx');   // [-1, 1, 3]\n * vec3.swiz(a, 'x.x');   // [3, -2, 3]\n * vec3.swiz(a, 'y01zx'); // [-2, 0, 1, 1, 3]\n */\nvec3.swiz = (a, s = '...') => {\n  const result = [];\n  s.split('').forEach((c, i) => {\n    switch (c) {\n      case 'x': case 'u': case 'r': result.push(a.x); break;\n      case 'y': case 'v': case 'g': result.push(a.y); break;\n      case 'z': case 'w': case 'b': result.push(a.z); break;\n      case 'X': case 'U': case 'R': result.push(-a.x); break;\n      case 'Y': case 'V': case 'G': result.push(-a.y); break;\n      case 'Z': case 'W': case 'B': result.push(-a.z); break;\n      case '0': result.push(0); break;\n      case '1': result.push(1); break;\n      case '.': result.push([a.x, a.y, a.z][i] ?? 0); break;\n      default: result.push(0);\n    }\n  });\n  return result;\n};\n\n/**\n * Polar coordinates for a 3d vector\n * @typedef {Object} polarCoordinates3d\n * @property {number} r The magnitude (radius) of the vector\n * @property {number} theta The tilt angle of the vector\n * @property {number} phi The pan angle of the vector\n */\n\n/**\n * Convert a vector into polar coordinates\n * @param {vec3} a The vector to convert\n * @return {polarCoordinates3d} The magnitude, tilt and pan of the vector\n */\nvec3.polar = a => {\n  let r = vec3.len(a),\n    theta = Math.acos(a.y / r),\n    phi = Math.atan2(a.z, a.x);\n  return { r, theta, phi };\n};\n\n/**\n * Convert polar coordinates into a vector\n * @param {number} r The magnitude (radius) of the vector\n * @param {number} theta The tilt of the vector\n * @param {number} phi The pan of the vector\n * @return {vec3} A vector with the given angle and magnitude\n */\nvec3.fromPolar = (r, theta, phi) => {\n  const sinTheta = Math.sin(theta);\n  return vec3(\n    r * sinTheta * Math.cos(phi),\n    r * Math.cos(theta),\n    r * sinTheta * Math.sin(phi)\n  );\n};\n\n/**\n * A matrix\n * @typedef {Object} mat\n * @property {number} m The number of rows in the matrix\n * @property {number} n The number of columns in the matrix\n * @property {Array<number>} entries The matrix values\n */\n\n/**\n * Create a new matrix\n * @param {number} [m=4] The number of rows\n * @param {number} [n=4] The number of columns\n * @param {Array<number>} [entries=[]] Matrix values in reading order\n * @return {mat} A new matrix\n */\nconst mat = (m = 4, n = 4, entries = []) => ({\n  m, n,\n  entries: entries.concat(Array(m * n).fill(0)).slice(0, m * n)\n});\n\n/**\n * Get an identity matrix of size n\n * @param {number} n The size of the matrix\n * @return {mat} An identity matrix\n */\nmat.identity = n => mat(n, n, Array(n * n).fill(0).map((v, i) => +(Math.floor(i / n) === i % n)));\n\n/**\n * Get an entry from a matrix\n * @param {mat} a Matrix a\n * @param {number} i The row offset\n * @param {number} j The column offset\n * @return {number} The value at position (i, j) in matrix a\n */\nmat.get = (a, i, j) => a.entries[(j - 1) + (i - 1) * a.n];\n\n/**\n * Set an entry of a matrix\n * @param {mat} a Matrix a\n * @param {number} i The row offset\n * @param {number} j The column offset\n * @param {number} v The value to set in matrix a\n */\nmat.set = (a, i, j, v) => { a.entries[(j - 1) + (i - 1) * a.n] = v; };\n\n/**\n * Get a row from a matrix as an array\n * @param {mat} a Matrix a\n * @param {number} m The row offset\n * @return {Array<number>} Row m from matrix a\n */\nmat.row = (a, m) => {\n  const s = (m - 1) * a.n;\n  return a.entries.slice(s, s + a.n);\n};\n\n/**\n * Get a column from a matrix as an array\n * @param {mat} a Matrix a\n * @param {number} n The column offset\n * @return {Array<number>} Column n from matrix a\n */\nmat.col = (a, n) => _vec_times(i => mat.get(a, (i + 1), n), a.m);\n\n/**\n * Add matrices\n * @param {mat} a Matrix a\n * @param {mat} b Matrix b\n * @return {mat} a + b\n */\nmat.add = (a, b) => a.m === b.m && a.n === b.n && mat.map(a, (v, i) => v + b.entries[i]);\n\n/**\n * Subtract matrices\n * @param {mat} a Matrix a\n * @param {mat} b Matrix b\n * @return {mat} a - b\n */\nmat.sub = (a, b) => a.m === b.m && a.n === b.n && mat.map(a, (v, i) => v - b.entries[i]);\n\n/**\n * Multiply matrices\n * @param {mat} a Matrix a\n * @param {mat} b Matrix b\n * @return {mat|false} ab or false if the matrices cannot be multiplied\n */\nmat.mul = (a, b) => {\n  if (a.n !== b.m) { return false; }\n  const result = mat(a.m, b.n);\n  for (let i = 1; i <= a.m; i++) {\n    for (let j = 1; j <= b.n; j++) {\n      mat.set(result, i, j, _vec_dot(mat.row(a, i), mat.col(b, j)));\n    }\n  }\n  return result;\n};\n\n/**\n * Multiply a matrix by a vector\n * @param {mat} a Matrix a\n * @param {vec2|vec3|number[]} b Vector b\n * @return {vec2|vec3|number[]|false} ab or false if the matrix and vector cannot be multiplied\n */\nmat.mulv = (a, b) => {\n  let n, bb, rt;\n  if (_vec_is_vec3(b)) {\n    bb = vec3.components(b);\n    n = 3;\n    rt = vec3.fromComponents;\n  } else if (_vec_is_vec2(b)) {\n    bb = vec2.components(b);\n    n = 2;\n    rt = vec2.fromComponents;\n  } else {\n    bb = b;\n    n = b.length ?? 0;\n    rt = v => v;\n  }\n  if (a.n !== n) { return false; }\n  const result = [];\n  for (let i = 1; i <= a.m; i++) {\n    result.push(_vec_dot(mat.row(a, i), bb));\n  }\n  return rt(result);\n}\n\n/**\n * Scale a matrix\n * @param {mat} a Matrix a\n * @param {number} b Scalar b\n * @return {mat} a * b\n */\nmat.scale = (a, b) => mat.map(a, v => v * b);\n\n/**\n * Transpose a matrix\n * @param {mat} a The matrix to transpose\n * @return {mat} A transposed matrix\n */\nmat.trans = a => mat(a.n, a.m, _vec_times(i => mat.col(a, (i + 1)), a.n).flat());\n\n/**\n * Get the minor of a matrix\n * @param {mat} a Matrix a\n * @param {number} i The row offset\n * @param {number} j The column offset\n * @return {mat|false} The (i, j) minor of matrix a or false if the matrix is not square\n */\nmat.minor = (a, i, j) => {\n  if (a.m !== a.n) { return false; }\n  const entries = [];\n  for (let ii = 1; ii <= a.m; ii++) {\n    if (ii === i) { continue; }\n    for (let jj = 1; jj <= a.n; jj++) {\n      if (jj === j) { continue; }\n      entries.push(mat.get(a, ii, jj));\n    }\n  }\n  return mat(a.m - 1, a.n - 1, entries);\n};\n\n/**\n * Get the determinant of a matrix\n * @param {mat} a Matrix a\n * @return {number|false} |a| or false if the matrix is not square\n */\nmat.det = a => {\n  if (a.m !== a.n) { return false; }\n  if (a.m === 1) {\n    return a.entries[0];\n  }\n  if (a.m === 2) {\n    return a.entries[0] * a.entries[3] - a.entries[1] * a.entries[2];\n  }\n  let total = 0, sign = 1;\n  for (let j = 1; j <= a.n; j++) {\n    total += sign * a.entries[j - 1] * mat.det(mat.minor(a, 1, j));\n    sign *= -1;\n  }\n  return total;\n};\n\n/**\n * Normalise a matrix\n * @param {mat} a The matrix to normalise\n * @return {mat|false} ^a or false if the matrix is not square\n */\nmat.nor = a => {\n  if (a.m !== a.n) { return false; }\n  const d = mat.det(a);\n  return mat.map(a, i => i * d);\n};\n\n/**\n * Get the adjugate of a matrix\n * @param {mat} a The matrix from which to get the adjugate\n * @return {mat} The adjugate of a\n */\nmat.adj = a => {\n  const minors = mat(a.m, a.n);\n  for (let i = 1; i <= a.m; i++) {\n    for (let j = 1; j <= a.n; j++) {\n      mat.set(minors, i, j, mat.det(mat.minor(a, i, j)));\n    }\n  }\n  const cofactors = mat.map(minors, (v, i) => v * (i % 2 ? -1 : 1));\n  return mat.trans(cofactors);\n};\n\n/**\n * Get the inverse of a matrix\n * @param {mat} a The matrix to invert\n * @return {mat|false} a^-1 or false if the matrix has no inverse\n */\nmat.inv = a => {\n  if (a.m !== a.n) { return false; }\n  const d = mat.det(a);\n  if (d === 0) { return false; }\n  return mat.scale(mat.adj(a), 1 / d);\n};\n\n/**\n * Check if two matrices are equal\n * @param {mat} a Matrix a\n * @param {mat} b Matrix b\n * @return {boolean} True if matrices a and b are identical, false otherwise\n */\nmat.eq = (a, b) => a.m === b.m && a.n === b.n && mat.str(a) === mat.str(b);\n\n/**\n * Copy a matrix\n * @param {mat} a The matrix to copy\n * @return {mat} A copy of matrix a\n */\nmat.cpy = a => mat(a.m, a.n, [...a.entries]);\n\n/**\n * A function to call on each entry of a matrix\n * @callback matrixMapCallback\n * @param {number} value The entry value\n * @param {number} index The entry index\n * @param {Array<number>} entries The array of matrix entries\n * @return {number} The mapped entry\n */\n\n/**\n * Call a function on each entry of a matrix and build a new matrix from the results\n * @param {mat} a Matrix a\n * @param {matrixMapCallback} f The function to call on each entry of the matrix\n * @return {mat} Matrix a mapped through f\n */\nmat.map = (a, f) => mat(a.m, a.n, a.entries.map(f));\n\n/**\n * Convert a matrix into a string\n * @param {mat} a The matrix to convert\n * @param {string} [ms=', '] The separator string for columns\n * @param {string} [ns='\\n'] The separator string for rows\n * @return {string} A string representation of the matrix\n */\nmat.str = (a, ms = ', ', ns = '\\n') => _vec_chunk(a.entries, a.n).map(r => r.join(ms)).join(ns);\n\nif (true) {\n  module.exports = { vec2, vec3, mat };\n}\n\n\n//# sourceURL=webpack://@basementuniverse/input-manager/./node_modules/@basementuniverse/vec/vec.js?");
-                })
-              ),
-              /***/
-              "./index.ts": (
-                /*!******************!*\
-                  !*** ./index.ts ***!
-                  \******************/
-                /***/
-                ((__unused_webpack_module, exports, __webpack_require__) => {
-                  "use strict";
-                  eval(`
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.MouseButton = void 0;
-const vec_1 = __webpack_require__(/*! @basementuniverse/vec */ "./node_modules/@basementuniverse/vec/vec.js");
-var MouseButton;
-(function (MouseButton) {
-    MouseButton[MouseButton["Left"] = 0] = "Left";
-    MouseButton[MouseButton["Middle"] = 1] = "Middle";
-    MouseButton[MouseButton["Right"] = 2] = "Right";
-})(MouseButton = exports.MouseButton || (exports.MouseButton = {}));
-class InputManager {
-    constructor(options) {
-        this.keyboardState = InputManager.initialKeyboardState();
-        this.previousKeyboardState = InputManager.initialKeyboardState();
-        this.mouseState = InputManager.initialMouseState();
-        this.previousMouseState = InputManager.initialMouseState();
-        this.options = Object.assign({}, InputManager.DEFAULT_OPTIONS, options !== null && options !== void 0 ? options : {});
-        // Set up event handlers
-        if (this.options.mouse) {
-            this.options.element.addEventListener('mousedown', e => {
-                this.mouseState.buttons[e.button] = true;
-            });
-            this.options.element.addEventListener('mouseup', e => {
-                this.mouseState.buttons[e.button] =
-                    false;
-            });
-            this.options.element.addEventListener('touchstart', e => {
-                const touch = e.touches[0];
-                this.mouseState.position.x = touch.clientX;
-                this.mouseState.position.y = touch.clientY;
-                this.mouseState.buttons[0] = true;
-            });
-            this.options.element.addEventListener('touchend', e => {
-                const touch = e.changedTouches[0];
-                this.mouseState.position.x = touch.clientX;
-                this.mouseState.position.y = touch.clientY;
-                this.mouseState.buttons[0] = false;
-            });
-            this.options.element.addEventListener('touchmove', e => {
-                const touch = e.touches[0];
-                this.mouseState.position.x = touch.clientX;
-                this.mouseState.position.y = touch.clientY;
-            });
-            this.options.element.addEventListener('mousemove', e => {
-                this.mouseState.position.x = e.offsetX;
-                this.mouseState.position.y = e.offsetY;
-                this.mouseState.hoveredElement = e.target;
-            });
-            if (this.options.mouseWheel) {
-                window.addEventListener('wheel', e => {
-                    this.mouseState.wheel = e.deltaY > 0 ? 1 : -1;
-                });
+    "../game-components/input-manager/build/index.js"(exports2, module2) {
+      "use strict";
+      !(function(t, e) {
+        "object" == typeof exports2 && "object" == typeof module2 ? module2.exports = e() : "function" == typeof define && define.amd ? define([], e) : "object" == typeof exports2 ? exports2.BasementUniverseInputManager = e() : t.BasementUniverseInputManager = e();
+      })(globalThis, (() => {
+        return t = { 430: (t2) => {
+          const e2 = (t3, e3) => Array(e3).fill(0).map(((e4, n2) => t3(n2))), n = (t3, e3) => t3.reduce(((t4, n2, s2) => t4 + n2 * e3[s2]), 0), s = (t3) => "object" == typeof t3 && "x" in t3 && "y" in t3, o = (t3) => "object" == typeof t3 && "x" in t3 && "y" in t3 && "z" in t3, r = (t3, e3) => t3 || e3 ? s(t3) ? { x: t3.x || 0, y: t3.y || 0 } : { x: t3, y: e3 ?? t3 } : { x: 0, y: 0 };
+          r.components = (t3) => [t3.x, t3.y], r.fromComponents = (t3) => r(...t3.slice(0, 2)), r.ux = () => r(1, 0), r.uy = () => r(0, 1), r.add = (t3, e3) => ({ x: t3.x + (e3.x ?? e3), y: t3.y + (e3.y ?? e3) }), r.addm = (...t3) => t3.reduce(((t4, e3) => r.add(t4, e3)), r()), r.sub = (t3, e3) => ({ x: t3.x - (e3.x ?? e3), y: t3.y - (e3.y ?? e3) }), r.subm = (...t3) => t3.reduce(((t4, e3) => r.sub(t4, e3))), r.mul = (t3, e3) => ({ x: t3.x * (e3.x ?? e3), y: t3.y * (e3.y ?? e3) }), r.scale = (t3, e3) => r.mul(t3, e3), r.div = (t3, e3) => ({ x: t3.x / (e3.x ?? e3), y: t3.y / (e3.y ?? e3) }), r.len = (t3) => Math.sqrt(t3.x * t3.x + t3.y * t3.y), r.manhattan = (t3) => Math.abs(t3.x) + Math.abs(t3.y), r.nor = (t3) => {
+            let e3 = r.len(t3);
+            return e3 ? { x: t3.x / e3, y: t3.y / e3 } : r();
+          }, r.dot = (t3, e3) => t3.x * e3.x + t3.y * e3.y, r.rot = (t3, e3) => {
+            let n2 = Math.sin(e3), s2 = Math.cos(e3);
+            return { x: s2 * t3.x - n2 * t3.y, y: n2 * t3.x + s2 * t3.y };
+          }, r.rotf = (t3, e3) => {
+            switch (e3) {
+              case 1:
+                return r(t3.y, -t3.x);
+              case -1:
+                return r(-t3.y, t3.x);
+              case 2:
+              case -2:
+                return r(-t3.x, -t3.y);
+              default:
+                return t3;
             }
-        }
-        if (this.options.keyboard) {
-            window.addEventListener('keydown', e => {
-                this.keyboardState[e.code] = true;
-            });
-            window.addEventListener('keyup', e => {
-                this.keyboardState[e.code] = false;
-            });
-        }
-        // Prevent the context menu from appearing on right-click
-        if (this.options.preventContextMenu) {
-            this.options.element.addEventListener('contextmenu', e => {
-                e.preventDefault();
-            });
-        }
-    }
-    /**
-     * Initialise the input manager for managing mouse and keyboard input
-     */
-    static initialise(options) {
-        if (InputManager.instance !== undefined) {
-            throw new Error('Input manager already initialised');
-        }
-        InputManager.instance = new InputManager(options);
-    }
-    static getInstance() {
-        if (InputManager.instance === undefined) {
-            throw new Error('Input manager not properly initialised');
-        }
-        return InputManager.instance;
-    }
-    static initialKeyboardState() {
-        return {};
-    }
-    static initialMouseState() {
-        return {
-            buttons: {
-                [MouseButton.Left]: false,
-                [MouseButton.Middle]: false,
-                [MouseButton.Right]: false,
-            },
-            position: (0, vec_1.vec2)(),
-            wheel: 0,
-            hoveredElement: null,
-        };
-    }
-    static copyKeyboardState(state) {
-        return Object.assign({}, state);
-    }
-    static copyMouseState(state) {
-        return {
-            buttons: Object.assign({}, state.buttons),
-            position: vec_1.vec2.cpy(state.position),
-            wheel: state.wheel,
-            hoveredElement: state.hoveredElement,
-        };
-    }
-    /**
-     * Update the state of the input devices
-     */
-    static update() {
-        const instance = InputManager.getInstance();
-        instance.previousKeyboardState = this.copyKeyboardState(instance.keyboardState);
-        instance.previousMouseState = this.copyMouseState(instance.mouseState);
-        instance.mouseState.wheel = 0;
-    }
-    /**
-     * Check if a key is currently pressed down
-     */
-    static keyDown(code) {
-        const instance = InputManager.getInstance();
-        // Check if any key is down
-        if (code === undefined) {
-            for (const k in instance.keyboardState) {
-                if (instance.keyboardState[k]) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return !!instance.keyboardState[code];
-    }
-    /**
-     * Check if a key has been pressed since the last frame
-     */
-    static keyPressed(code) {
-        const instance = InputManager.getInstance();
-        // Check if any key was pressed
-        if (code === undefined) {
-            for (const k in instance.keyboardState) {
-                if (instance.keyboardState[k] &&
-                    (!(k in instance.previousKeyboardState) ||
-                        !instance.previousKeyboardState[k])) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return (!!instance.keyboardState[code] && !instance.previousKeyboardState[code]);
-    }
-    /**
-     * Check if a key has been released since the last frame
-     */
-    static keyReleased(code) {
-        const instance = InputManager.getInstance();
-        // Check if any key was released
-        if (code === undefined) {
-            for (const k in instance.keyboardState) {
-                if (!instance.keyboardState[k] && !!instance.previousKeyboardState[k]) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return (!instance.keyboardState[code] && !!instance.previousKeyboardState[code]);
-    }
-    /**
-     * Check if a mouse button is currently pressed down
-     */
-    static mouseDown(button) {
-        const instance = InputManager.getInstance();
-        // Check if any button is down
-        if (button === undefined) {
-            for (const b in instance.mouseState.buttons) {
-                const currentButton = +b;
-                if (instance.mouseState.buttons[currentButton]) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return !!instance.mouseState.buttons[button];
-    }
-    /**
-     * Check if a mouse button has been pressed since the last frame
-     */
-    static mousePressed(button) {
-        const instance = InputManager.getInstance();
-        // Check if any button was pressed
-        if (button === undefined) {
-            for (const b in instance.mouseState.buttons) {
-                const currentButton = +b;
-                if (instance.mouseState.buttons[currentButton] &&
-                    (!(b in instance.previousMouseState.buttons) ||
-                        !instance.previousMouseState.buttons[currentButton])) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return (!!instance.mouseState.buttons[button] &&
-            !instance.previousMouseState.buttons[button]);
-    }
-    /**
-     * Check if a mouse button has been released since the last frame
-     */
-    static mouseReleased(button) {
-        const instance = InputManager.getInstance();
-        // Check if any button was released
-        if (button === undefined) {
-            for (const b in instance.mouseState.buttons) {
-                const currentButton = +b;
-                if (!instance.mouseState.buttons[currentButton] &&
-                    !!instance.previousMouseState.buttons[currentButton]) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return (!instance.mouseState.buttons[button] &&
-            !!instance.previousMouseState.buttons[button]);
-    }
-    /**
-     * Check if the mousewheel is scrolling up
-     */
-    static mouseWheelUp() {
-        const instance = InputManager.getInstance();
-        return instance.mouseState.wheel > 0;
-    }
-    /**
-     * Check if the mousewheel is scrolling down
-     */
-    static mouseWheelDown() {
-        const instance = InputManager.getInstance();
-        return instance.mouseState.wheel < 0;
-    }
-    /**
-     * Get the current mouse position in screen-space
-     */
-    static get mousePosition() {
-        const instance = InputManager.getInstance();
-        return instance.mouseState.position;
-    }
-    /**
-     * Get the currently hovered element
-     */
-    static get hoveredElement() {
-        var _a;
-        const instance = InputManager.getInstance();
-        return (_a = instance.mouseState.hoveredElement) !== null && _a !== void 0 ? _a : null;
-    }
-}
-exports["default"] = InputManager;
-InputManager.DEFAULT_OPTIONS = {
-    element: window,
-    mouse: true,
-    mouseWheel: true,
-    keyboard: true,
-    preventContextMenu: false,
-};
-
-
-//# sourceURL=webpack://@basementuniverse/input-manager/./index.ts?`);
-                })
-              )
-              /******/
-            };
-            var __webpack_module_cache__ = {};
-            function __webpack_require__(moduleId) {
-              var cachedModule = __webpack_module_cache__[moduleId];
-              if (cachedModule !== void 0) {
-                return cachedModule.exports;
+          }, r.cross = (t3, e3) => t3.x * e3.y - t3.y * e3.x, r.eq = (t3, e3) => t3.x === e3.x && t3.y === e3.y, r.rad = (t3) => Math.atan2(t3.y, t3.x), r.cpy = (t3) => r(t3), r.map = (t3, e3) => ({ x: e3(t3.x, "x"), y: e3(t3.y, "y") }), r.str = (t3, e3 = ", ") => `${t3.x}${e3}${t3.y}`, r.swiz = (t3, e3 = "..") => {
+            const n2 = [];
+            return e3.split("").forEach(((e4, s2) => {
+              switch (e4) {
+                case "x":
+                case "u":
+                  n2.push(t3.x);
+                  break;
+                case "y":
+                case "v":
+                  n2.push(t3.y);
+                  break;
+                case "X":
+                case "U":
+                  n2.push(-t3.x);
+                  break;
+                case "Y":
+                case "V":
+                  n2.push(-t3.y);
+                  break;
+                case "0":
+                default:
+                  n2.push(0);
+                  break;
+                case "1":
+                  n2.push(1);
+                  break;
+                case ".":
+                  n2.push([t3.x, t3.y][s2] ?? 0);
               }
-              var module2 = __webpack_module_cache__[moduleId] = {
-                /******/
-                // no module.id needed
-                /******/
-                // no module.loaded needed
-                /******/
-                exports: {}
-                /******/
-              };
-              __webpack_modules__[moduleId](module2, module2.exports, __webpack_require__);
-              return module2.exports;
+            })), n2;
+          }, r.polar = (t3) => ({ r: r.len(t3), theta: Math.atan2(t3.y, t3.x) }), r.fromPolar = (t3, e3) => r(t3 * Math.cos(e3), t3 * Math.sin(e3));
+          const a = (t3, e3, n2) => t3 || e3 || n2 ? o(t3) ? { x: t3.x || 0, y: t3.y || 0, z: t3.z || 0 } : s(t3) ? { x: t3.x || 0, y: t3.y || 0, z: e3 || 0 } : { x: t3, y: e3 ?? t3, z: n2 ?? t3 } : { x: 0, y: 0, z: 0 };
+          a.components = (t3) => [t3.x, t3.y, t3.z], a.fromComponents = (t3) => a(...t3.slice(0, 3)), a.ux = () => a(1, 0, 0), a.uy = () => a(0, 1, 0), a.uz = () => a(0, 0, 1), a.add = (t3, e3) => ({ x: t3.x + (e3.x ?? e3), y: t3.y + (e3.y ?? e3), z: t3.z + (e3.z ?? e3) }), a.addm = (...t3) => t3.reduce(((t4, e3) => a.add(t4, e3)), a()), a.sub = (t3, e3) => ({ x: t3.x - (e3.x ?? e3), y: t3.y - (e3.y ?? e3), z: t3.z - (e3.z ?? e3) }), a.subm = (...t3) => t3.reduce(((t4, e3) => a.sub(t4, e3))), a.mul = (t3, e3) => ({ x: t3.x * (e3.x ?? e3), y: t3.y * (e3.y ?? e3), z: t3.z * (e3.z ?? e3) }), a.scale = (t3, e3) => a.mul(t3, e3), a.div = (t3, e3) => ({ x: t3.x / (e3.x ?? e3), y: t3.y / (e3.y ?? e3), z: t3.z / (e3.z ?? e3) }), a.len = (t3) => Math.sqrt(t3.x * t3.x + t3.y * t3.y + t3.z * t3.z), a.manhattan = (t3) => Math.abs(t3.x) + Math.abs(t3.y) + Math.abs(t3.z), a.nor = (t3) => {
+            let e3 = a.len(t3);
+            return e3 ? { x: t3.x / e3, y: t3.y / e3, z: t3.z / e3 } : a();
+          }, a.dot = (t3, e3) => t3.x * e3.x + t3.y * e3.y + t3.z * e3.z, a.rot = (t3, e3) => a(a.dot(a.fromComponents(i.row(e3, 1)), t3), a.dot(a.fromComponents(i.row(e3, 2)), t3), a.dot(a.fromComponents(i.row(e3, 3)), t3)), a.rotx = (t3, e3) => a(t3.x, t3.y * Math.cos(e3) - t3.z * Math.sin(e3), t3.y * Math.sin(e3) + t3.z * Math.cos(e3)), a.roty = (t3, e3) => a(t3.x * Math.cos(e3) + t3.z * Math.sin(e3), t3.y, -t3.x * Math.sin(e3) + t3.z * Math.cos(e3)), a.rotz = (t3, e3) => a(t3.x * Math.cos(e3) - t3.y * Math.sin(e3), t3.x * Math.sin(e3) + t3.y * Math.cos(e3), t3.z), a.rotq = (t3, e3) => {
+            if (4 !== e3.length) return a();
+            const n2 = Math.sqrt(e3[0] * e3[0] + e3[1] * e3[1] + e3[2] * e3[2] + e3[3] * e3[3]);
+            if (0 === n2) return a();
+            const s2 = [e3[0] / n2, e3[1] / n2, e3[2] / n2, e3[3] / n2], o2 = a(...s2.slice(0, 3)), r2 = s2[3];
+            return a.add(a.add(a.mul(o2, 2 * a.dot(o2, t3)), a.mul(t3, r2 * r2 - a.dot(o2, o2))), a.mul(a.cross(o2, t3), 2 * r2));
+          }, a.rota = (t3, e3) => a.rotz(a.roty(a.rotx(t3, e3.x), e3.y), e3.z), a.cross = (t3, e3) => a(t3.y * e3.z - t3.z * e3.y, t3.z * e3.x - t3.x * e3.z, t3.x * e3.y - t3.y * e3.x), a.eq = (t3, e3) => t3.x === e3.x && t3.y === e3.y && t3.z === e3.z, a.radx = (t3) => Math.atan2(t3.z, t3.y), a.rady = (t3) => Math.atan2(t3.x, t3.y), a.radz = (t3) => Math.atan2(t3.y, t3.z), a.cpy = (t3) => a(t3), a.map = (t3, e3) => ({ x: e3(t3.x, "x"), y: e3(t3.y, "y"), z: e3(t3.z, "z") }), a.str = (t3, e3 = ", ") => `${t3.x}${e3}${t3.y}${e3}${t3.z}`, a.swiz = (t3, e3 = "...") => {
+            const n2 = [];
+            return e3.split("").forEach(((e4, s2) => {
+              switch (e4) {
+                case "x":
+                case "u":
+                case "r":
+                  n2.push(t3.x);
+                  break;
+                case "y":
+                case "v":
+                case "g":
+                  n2.push(t3.y);
+                  break;
+                case "z":
+                case "w":
+                case "b":
+                  n2.push(t3.z);
+                  break;
+                case "X":
+                case "U":
+                case "R":
+                  n2.push(-t3.x);
+                  break;
+                case "Y":
+                case "V":
+                case "G":
+                  n2.push(-t3.y);
+                  break;
+                case "Z":
+                case "W":
+                case "B":
+                  n2.push(-t3.z);
+                  break;
+                case "0":
+                default:
+                  n2.push(0);
+                  break;
+                case "1":
+                  n2.push(1);
+                  break;
+                case ".":
+                  n2.push([t3.x, t3.y, t3.z][s2] ?? 0);
+              }
+            })), n2;
+          }, a.polar = (t3) => {
+            let e3 = a.len(t3);
+            return { r: e3, theta: Math.acos(t3.y / e3), phi: Math.atan2(t3.z, t3.x) };
+          }, a.fromPolar = (t3, e3, n2) => {
+            const s2 = Math.sin(e3);
+            return a(t3 * s2 * Math.cos(n2), t3 * Math.cos(e3), t3 * s2 * Math.sin(n2));
+          };
+          const i = (t3 = 4, e3 = 4, n2 = []) => ({ m: t3, n: e3, entries: n2.concat(Array(t3 * e3).fill(0)).slice(0, t3 * e3) });
+          i.identity = (t3) => i(t3, t3, Array(t3 * t3).fill(0).map(((e3, n2) => +(Math.floor(n2 / t3) === n2 % t3)))), i.get = (t3, e3, n2) => t3.entries[n2 - 1 + (e3 - 1) * t3.n], i.set = (t3, e3, n2, s2) => {
+            t3.entries[n2 - 1 + (e3 - 1) * t3.n] = s2;
+          }, i.row = (t3, e3) => {
+            const n2 = (e3 - 1) * t3.n;
+            return t3.entries.slice(n2, n2 + t3.n);
+          }, i.col = (t3, n2) => e2(((e3) => i.get(t3, e3 + 1, n2)), t3.m), i.add = (t3, e3) => t3.m === e3.m && t3.n === e3.n && i.map(t3, ((t4, n2) => t4 + e3.entries[n2])), i.sub = (t3, e3) => t3.m === e3.m && t3.n === e3.n && i.map(t3, ((t4, n2) => t4 - e3.entries[n2])), i.mul = (t3, e3) => {
+            if (t3.n !== e3.m) return false;
+            const s2 = i(t3.m, e3.n);
+            for (let o2 = 1; o2 <= t3.m; o2++) for (let r2 = 1; r2 <= e3.n; r2++) i.set(s2, o2, r2, n(i.row(t3, o2), i.col(e3, r2)));
+            return s2;
+          }, i.mulv = (t3, e3) => {
+            let u, c, y;
+            if (o(e3) ? (c = a.components(e3), u = 3, y = a.fromComponents) : s(e3) ? (c = r.components(e3), u = 2, y = r.fromComponents) : (c = e3, u = e3.length ?? 0, y = (t4) => t4), t3.n !== u) return false;
+            const d = [];
+            for (let e4 = 1; e4 <= t3.m; e4++) d.push(n(i.row(t3, e4), c));
+            return y(d);
+          }, i.scale = (t3, e3) => i.map(t3, ((t4) => t4 * e3)), i.trans = (t3) => i(t3.n, t3.m, e2(((e3) => i.col(t3, e3 + 1)), t3.n).flat()), i.minor = (t3, e3, n2) => {
+            if (t3.m !== t3.n) return false;
+            const s2 = [];
+            for (let o2 = 1; o2 <= t3.m; o2++) if (o2 !== e3) for (let e4 = 1; e4 <= t3.n; e4++) e4 !== n2 && s2.push(i.get(t3, o2, e4));
+            return i(t3.m - 1, t3.n - 1, s2);
+          }, i.det = (t3) => {
+            if (t3.m !== t3.n) return false;
+            if (1 === t3.m) return t3.entries[0];
+            if (2 === t3.m) return t3.entries[0] * t3.entries[3] - t3.entries[1] * t3.entries[2];
+            let e3 = 0, n2 = 1;
+            for (let s2 = 1; s2 <= t3.n; s2++) e3 += n2 * t3.entries[s2 - 1] * i.det(i.minor(t3, 1, s2)), n2 *= -1;
+            return e3;
+          }, i.nor = (t3) => {
+            if (t3.m !== t3.n) return false;
+            const e3 = i.det(t3);
+            return i.map(t3, ((t4) => t4 * e3));
+          }, i.adj = (t3) => {
+            const e3 = i(t3.m, t3.n);
+            for (let n3 = 1; n3 <= t3.m; n3++) for (let s2 = 1; s2 <= t3.n; s2++) i.set(e3, n3, s2, i.det(i.minor(t3, n3, s2)));
+            const n2 = i.map(e3, ((t4, e4) => t4 * (e4 % 2 ? -1 : 1)));
+            return i.trans(n2);
+          }, i.inv = (t3) => {
+            if (t3.m !== t3.n) return false;
+            const e3 = i.det(t3);
+            return 0 !== e3 && i.scale(i.adj(t3), 1 / e3);
+          }, i.eq = (t3, e3) => t3.m === e3.m && t3.n === e3.n && i.str(t3) === i.str(e3), i.cpy = (t3) => i(t3.m, t3.n, [...t3.entries]), i.map = (t3, e3) => i(t3.m, t3.n, t3.entries.map(e3)), i.str = (t3, n2 = ", ", s2 = "\n") => ((t4, n3) => e2(((e3) => t4.slice(e3 * n3, e3 * n3 + n3)), Math.ceil(t4.length / n3)))(t3.entries, t3.n).map(((t4) => t4.join(n2))).join(s2), t2.exports = { vec2: r, vec3: a, mat: i, isVec2: function(t3) {
+            return t3 && "object" == typeof t3 && "x" in t3 && "number" == typeof t3.x && "y" in t3 && "number" == typeof t3.y && !("z" in t3);
+          }, isVec3: function(t3) {
+            return t3 && "object" == typeof t3 && "x" in t3 && "number" == typeof t3.x && "y" in t3 && "number" == typeof t3.y && "z" in t3 && "number" == typeof t3.z;
+          }, isMat: function(t3) {
+            return t3 && "object" == typeof t3 && "m" in t3 && "number" == typeof t3.m && "n" in t3 && "number" == typeof t3.n && "entries" in t3 && Array.isArray(t3.entries);
+          } };
+        }, 492: (t2, e2, n) => {
+          "use strict";
+          const s = n(430);
+          class o {
+            constructor(t3) {
+              this.keyboardState = o.initialKeyboardState(), this.previousKeyboardState = o.initialKeyboardState(), this.mouseState = o.initialMouseState(), this.previousMouseState = o.initialMouseState(), this.listeners = [], this.options = Object.assign({}, o.DEFAULT_OPTIONS, null != t3 ? t3 : {}), this.options.mouse && (this.addListener(this.options.element, "mousedown", ((t4) => {
+                this.mouseState.buttons[t4.button] = true;
+              })), this.addListener(window, "mouseup", ((t4) => {
+                this.mouseState.buttons[t4.button] = false;
+              })), this.addListener(this.options.element, "touchstart", ((t4) => {
+                const e3 = t4.touches[0];
+                this.setPosition(e3.clientX, e3.clientY), this.mouseState.buttons[0] = true;
+              })), this.addListener(this.options.element, "touchend", ((t4) => {
+                const e3 = t4.changedTouches[0];
+                this.setPosition(e3.clientX, e3.clientY), this.mouseState.buttons[0] = false;
+              })), this.addListener(this.options.element, "touchmove", ((t4) => {
+                const e3 = t4.touches[0];
+                this.setPosition(e3.clientX, e3.clientY);
+              })), this.addListener(this.options.element, "mousemove", ((t4) => {
+                this.setPosition(t4.clientX, t4.clientY), this.mouseState.hoveredElement = t4.target;
+              })), this.options.mouseWheel && this.addListener(this.options.element, "wheel", ((t4) => {
+                const e3 = t4.deltaY;
+                0 !== e3 && (this.mouseState.wheel = e3 < 0 ? 1 : -1);
+              }))), this.options.keyboard && (this.addListener(window, "keydown", ((t4) => {
+                this.options.ignoreEditableTargets && o.isEditableTarget(t4) || (this.keyboardState[t4.code] = true);
+              })), this.addListener(window, "keyup", ((t4) => {
+                this.keyboardState[t4.code] = false;
+              }))), this.addListener(window, "blur", (() => {
+                this.keyboardState = o.initialKeyboardState(), this.mouseState.buttons = o.initialMouseState().buttons;
+              })), this.options.preventContextMenu && this.addListener(this.options.element, "contextmenu", ((t4) => {
+                t4.preventDefault();
+              }));
             }
-            var __webpack_exports__ = __webpack_require__("./index.ts");
-            return __webpack_exports__;
-          })()
-        );
-      });
+            setPosition(t3, e3) {
+              const n2 = this.options.element;
+              if ("getBoundingClientRect" in n2) {
+                const s2 = n2.getBoundingClientRect();
+                this.mouseState.position.x = t3 - s2.left - n2.clientLeft, this.mouseState.position.y = e3 - s2.top - n2.clientTop;
+              } else this.mouseState.position.x = t3, this.mouseState.position.y = e3;
+            }
+            static isEditableTarget(t3) {
+              var e3;
+              const n2 = null !== (e3 = t3.composedPath()[0]) && void 0 !== e3 ? e3 : t3.target;
+              return n2 instanceof HTMLElement && (n2.isContentEditable || n2 instanceof HTMLInputElement || n2 instanceof HTMLTextAreaElement || n2 instanceof HTMLSelectElement);
+            }
+            addListener(t3, e3, n2) {
+              t3.addEventListener(e3, n2), this.listeners.push({ target: t3, type: e3, handler: n2 });
+            }
+            static initialise(t3) {
+              if (void 0 !== o.instance) throw new Error("Input manager already initialised");
+              o.instance = new o(t3);
+            }
+            static dispose() {
+              if (void 0 !== o.instance) {
+                for (const { target: t3, type: e3, handler: n2 } of o.instance.listeners) t3.removeEventListener(e3, n2);
+                o.instance.listeners = [], o.instance = void 0;
+              }
+            }
+            static isInitialised() {
+              return void 0 !== o.instance;
+            }
+            static getInstance() {
+              if (void 0 === o.instance) throw new Error("Input manager not properly initialised");
+              return o.instance;
+            }
+            static initialKeyboardState() {
+              return {};
+            }
+            static initialMouseState() {
+              return { buttons: { [o.MouseButton.Left]: false, [o.MouseButton.Middle]: false, [o.MouseButton.Right]: false }, position: (0, s.vec2)(), wheel: 0, hoveredElement: null };
+            }
+            static copyKeyboardState(t3) {
+              return Object.assign({}, t3);
+            }
+            static copyMouseState(t3) {
+              return { buttons: Object.assign({}, t3.buttons), position: s.vec2.cpy(t3.position), wheel: t3.wheel, hoveredElement: t3.hoveredElement };
+            }
+            static update() {
+              const t3 = o.getInstance();
+              t3.previousKeyboardState = this.copyKeyboardState(t3.keyboardState), t3.previousMouseState = this.copyMouseState(t3.mouseState), t3.mouseState.wheel = 0;
+            }
+            static keyDown(t3) {
+              const e3 = o.getInstance();
+              if (void 0 === t3) {
+                for (const t4 in e3.keyboardState) if (e3.keyboardState[t4]) return true;
+                return false;
+              }
+              return !!e3.keyboardState[t3];
+            }
+            static keyPressed(t3) {
+              const e3 = o.getInstance();
+              if (void 0 === t3) {
+                for (const t4 in e3.keyboardState) if (e3.keyboardState[t4] && (!(t4 in e3.previousKeyboardState) || !e3.previousKeyboardState[t4])) return true;
+                return false;
+              }
+              return !!e3.keyboardState[t3] && !e3.previousKeyboardState[t3];
+            }
+            static keyReleased(t3) {
+              const e3 = o.getInstance();
+              if (void 0 === t3) {
+                for (const t4 in e3.keyboardState) if (!e3.keyboardState[t4] && e3.previousKeyboardState[t4]) return true;
+                return false;
+              }
+              return !e3.keyboardState[t3] && !!e3.previousKeyboardState[t3];
+            }
+            static mouseDown(t3) {
+              const e3 = o.getInstance();
+              if (void 0 === t3) {
+                for (const t4 in e3.mouseState.buttons) {
+                  const n2 = +t4;
+                  if (e3.mouseState.buttons[n2]) return true;
+                }
+                return false;
+              }
+              return !!e3.mouseState.buttons[t3];
+            }
+            static mousePressed(t3) {
+              const e3 = o.getInstance();
+              if (void 0 === t3) {
+                for (const t4 in e3.mouseState.buttons) {
+                  const n2 = +t4;
+                  if (e3.mouseState.buttons[n2] && (!(t4 in e3.previousMouseState.buttons) || !e3.previousMouseState.buttons[n2])) return true;
+                }
+                return false;
+              }
+              return !!e3.mouseState.buttons[t3] && !e3.previousMouseState.buttons[t3];
+            }
+            static mouseReleased(t3) {
+              const e3 = o.getInstance();
+              if (void 0 === t3) {
+                for (const t4 in e3.mouseState.buttons) {
+                  const n2 = +t4;
+                  if (!e3.mouseState.buttons[n2] && e3.previousMouseState.buttons[n2]) return true;
+                }
+                return false;
+              }
+              return !e3.mouseState.buttons[t3] && !!e3.previousMouseState.buttons[t3];
+            }
+            static mouseWheelUp() {
+              return o.getInstance().mouseState.wheel > 0;
+            }
+            static mouseWheelDown() {
+              return o.getInstance().mouseState.wheel < 0;
+            }
+            static get mousePosition() {
+              return o.getInstance().mouseState.position;
+            }
+            static get hoveredElement() {
+              var t3;
+              return null !== (t3 = o.getInstance().mouseState.hoveredElement) && void 0 !== t3 ? t3 : null;
+            }
+          }
+          o.DEFAULT_OPTIONS = { element: window, mouse: true, mouseWheel: true, keyboard: true, preventContextMenu: false, ignoreEditableTargets: true }, (function(t3) {
+            let e3;
+            !(function(t4) {
+              t4[t4.Left = 0] = "Left", t4[t4.Middle = 1] = "Middle", t4[t4.Right = 2] = "Right";
+            })(e3 = t3.MouseButton || (t3.MouseButton = {}));
+          })(o || (o = {})), t2.exports = o;
+        } }, e = {}, (function n(s) {
+          var o = e[s];
+          if (void 0 !== o) return o.exports;
+          var r = e[s] = { exports: {} };
+          return t[s](r, r.exports, n), r.exports;
+        })(492);
+        var t, e;
+      }));
     }
   });
 
@@ -3995,6 +4003,8 @@ InputManager.DEFAULT_OPTIONS = {
   var GRID_CHUNK_PADDING = GRID_DOT_SIZE;
   var GraphBuilder = class _GraphBuilder {
     constructor(canvas, options = {}) {
+      this.pixelRatio = 1;
+      this.cssSize = (0, import_vec9.vec2)();
       this.frameHandle = 0;
       this.running = false;
       this.gridViewPort = null;
@@ -4039,6 +4049,13 @@ InputManager.DEFAULT_OPTIONS = {
       };
       this.handleCanvasPointerDown = () => {
         this.focusCanvas();
+      };
+      // The mouse wheel zooms the camera while the canvas is focused, so stop it
+      // from also scrolling the page
+      this.handleCanvasWheel = (e) => {
+        if (this.isInteractionEnabled()) {
+          e.preventDefault();
+        }
       };
       this.handleWindowPointerUp = () => {
         if (this.creatingEdge) {
@@ -4128,6 +4145,9 @@ InputManager.DEFAULT_OPTIONS = {
         this.handleCanvasPointerDown,
         false
       );
+      this.canvas.addEventListener("wheel", this.handleCanvasWheel, {
+        passive: false
+      });
       window.addEventListener("pointerup", this.handleWindowPointerUp, false);
       window.addEventListener(
         "pointercancel",
@@ -4146,6 +4166,8 @@ InputManager.DEFAULT_OPTIONS = {
         showGrid: options.showGrid ?? true,
         autoStart: options.autoStart ?? true,
         allowSelfConnection: options.allowSelfConnection ?? false,
+        allowMultipleIncomingEdges: options.allowMultipleIncomingEdges ?? false,
+        pixelRatio: options.pixelRatio,
         canConnectPorts: options.canConnectPorts,
         resolveEdgeTheme: options.resolveEdgeTheme,
         camera: options.camera ?? {},
@@ -4186,13 +4208,16 @@ InputManager.DEFAULT_OPTIONS = {
         ...this.options.camera
       });
       this.frameTimer = new import_frame_timer.default({ minFPS: FPS_MIN });
-      import_debug.default.initialise();
-      if (!_GraphBuilder.inputInitialised) {
+      try {
+        import_debug.default.initialise();
+      } catch {
+      }
+      if (!import_input_manager.default.isInitialised()) {
         import_input_manager.default.initialise({
           element: this.canvas,
           preventContextMenu: true
         });
-        _GraphBuilder.inputInitialised = true;
+        _GraphBuilder.inputOwner = this;
       }
       window.addEventListener("resize", this.handleResize, false);
       this.resize();
@@ -4204,7 +4229,9 @@ InputManager.DEFAULT_OPTIONS = {
       this.screen = (0, import_vec9.vec2)();
     }
     static {
-      this.inputInitialised = false;
+      // InputManager is a page-wide singleton, so only one builder can own it; the
+      // owner releases it on dispose so that a later builder can re-initialise it
+      this.inputOwner = null;
     }
     on(event, handler) {
       return this.eventBus.on(event, handler);
@@ -4238,6 +4265,7 @@ InputManager.DEFAULT_OPTIONS = {
         this.handleCanvasPointerDown,
         false
       );
+      this.canvas.removeEventListener("wheel", this.handleCanvasWheel);
       window.removeEventListener("pointerup", this.handleWindowPointerUp, false);
       window.removeEventListener(
         "pointercancel",
@@ -4246,6 +4274,10 @@ InputManager.DEFAULT_OPTIONS = {
       );
       window.removeEventListener("blur", this.handleWindowBlur, false);
       window.removeEventListener("resize", this.handleResize, false);
+      if (_GraphBuilder.inputOwner === this) {
+        import_input_manager.default.dispose();
+        _GraphBuilder.inputOwner = null;
+      }
       this.clearAllEffects();
       this.resetGridViewPort();
       this.clearInteractionState();
@@ -4258,8 +4290,16 @@ InputManager.DEFAULT_OPTIONS = {
       this.eventBus.emit("graphCleared", {});
     }
     resize() {
-      this.canvas.width = this.canvas.clientWidth;
-      this.canvas.height = this.canvas.clientHeight;
+      this.pixelRatio = this.resolvePixelRatio();
+      this.cssSize = (0, import_vec9.vec2)(this.canvas.clientWidth, this.canvas.clientHeight);
+      const width = Math.round(this.cssSize.x * this.pixelRatio);
+      const height = Math.round(this.cssSize.y * this.pixelRatio);
+      if (this.canvas.width !== width) {
+        this.canvas.width = width;
+      }
+      if (this.canvas.height !== height) {
+        this.canvas.height = height;
+      }
     }
     getTool() {
       return this.tool;
@@ -4332,6 +4372,223 @@ InputManager.DEFAULT_OPTIONS = {
       }
       this.camera.scale += delta;
     }
+    /**
+     * Convert a position in CSS pixels relative to the canvas into world space
+     */
+    screenToWorld(position) {
+      return this.camera.screenToWorld(position);
+    }
+    /**
+     * Convert a world-space position into CSS pixels relative to the canvas
+     */
+    worldToScreen(position) {
+      return this.camera.worldToScreen(position);
+    }
+    /**
+     * Centre the camera on a node, optionally selecting it and changing the zoom
+     */
+    focusNode(nodeId, options = {}) {
+      const node = this.graph.nodes.find((n) => n.id === nodeId);
+      if (!node) {
+        return false;
+      }
+      this.setCameraTarget(
+        import_vec9.vec2.add(node.position, import_vec9.vec2.div(node.size, 2)),
+        options.zoom,
+        options.immediate ?? false
+      );
+      if (options.select) {
+        this.selectNode(nodeId);
+      }
+      return true;
+    }
+    /**
+     * Position and zoom the camera so that all nodes (or the specified nodes)
+     * fit inside the canvas
+     */
+    zoomToFit(options = {}) {
+      const nodes = options.nodeIds ? this.graph.nodes.filter((node) => options.nodeIds.includes(node.id)) : this.graph.nodes;
+      if (nodes.length === 0) {
+        return false;
+      }
+      const min = (0, import_vec9.vec2)(Infinity, Infinity);
+      const max = (0, import_vec9.vec2)(-Infinity, -Infinity);
+      for (const node of nodes) {
+        min.x = Math.min(min.x, node.position.x);
+        min.y = Math.min(min.y, node.position.y);
+        max.x = Math.max(max.x, node.position.x + node.size.x);
+        max.y = Math.max(max.y, node.position.y + node.size.y);
+      }
+      const padding = Math.max(0, options.padding ?? GRID_SIZE);
+      const available = import_vec9.vec2.sub(this.cssSize, padding * 2);
+      const bounds = import_vec9.vec2.sub(max, min);
+      const zoom = available.x > 0 && available.y > 0 ? Math.min(
+        available.x / Math.max(1, bounds.x),
+        available.y / Math.max(1, bounds.y)
+      ) : void 0;
+      this.setCameraTarget(
+        import_vec9.vec2.add(min, import_vec9.vec2.div(bounds, 2)),
+        zoom,
+        options.immediate ?? false
+      );
+      return true;
+    }
+    getSelectedNodeId() {
+      return this.selectedNodeId;
+    }
+    /**
+     * Select a node (bringing it to the front), or pass null to clear the
+     * selection
+     *
+     * Returns false if the node doesn't exist
+     */
+    selectNode(nodeId) {
+      if (nodeId !== null && !this.graph.nodes.some((n) => n.id === nodeId)) {
+        return false;
+      }
+      this.selectedNodeId = nodeId;
+      for (const node of this.graph.nodes) {
+        const state = this.ensureNodeState(node);
+        state.selected = node.id === nodeId;
+      }
+      if (nodeId !== null) {
+        const index = this.graph.nodes.findIndex((node) => node.id === nodeId);
+        if (index !== -1) {
+          const node = this.graph.nodes[index];
+          this.graph.nodes.splice(index, 1);
+          this.graph.nodes.push(node);
+        }
+      }
+      this.eventBus.emit("nodeSelected", { nodeId });
+      return true;
+    }
+    /**
+     * Cancel any in-progress user interaction (dragging or resizing a node,
+     * creating an edge, or panning)
+     */
+    cancelInteraction() {
+      this.cancelActiveInteractions();
+    }
+    getNode(nodeId) {
+      const node = this.graph.nodes.find((n) => n.id === nodeId);
+      return node ? this.cloneNode(node) : null;
+    }
+    /**
+     * Find the edge between two ports (in either order)
+     */
+    getEdge(a, b) {
+      const edge = this.findEdge(a, b);
+      return edge ? this.cloneEdge(edge) : null;
+    }
+    /**
+     * Get the edges connected to a node
+     *
+     * `TraversalDirection.In` returns edges ending at this node,
+     * `TraversalDirection.Out` returns edges starting at this node
+     */
+    getEdgesForNode(nodeId, direction = "both" /* Both */) {
+      return this.graph.edges.filter(
+        (edge) => direction !== "in" /* In */ && edge.a.nodeId === nodeId || direction !== "out" /* Out */ && edge.b.nodeId === nodeId
+      ).map((edge) => this.cloneEdge(edge));
+    }
+    getEdgesForPort(portRef) {
+      return this.graph.edges.filter(
+        (edge) => this.portRefEq(edge.a, portRef) || this.portRefEq(edge.b, portRef)
+      ).map((edge) => this.cloneEdge(edge));
+    }
+    /**
+     * Move a node to a new position
+     *
+     * Like `arrangeGraph`, this ignores the `moveNodes` capability (which only
+     * restricts user interaction) and doesn't snap to the grid
+     */
+    moveNode(nodeId, position, options = {}) {
+      const node = this.graph.nodes.find((n) => n.id === nodeId);
+      if (!node) {
+        return false;
+      }
+      const from = (0, import_vec9.vec2)(node.position);
+      node.position = (0, import_vec9.vec2)(position);
+      if (options.immediate) {
+        this.ensureNodeState(node).actualPosition = (0, import_vec9.vec2)(position);
+      }
+      if (from.x !== node.position.x || from.y !== node.position.y) {
+        this.eventBus.emit("nodeMoved", {
+          nodeId,
+          from,
+          to: (0, import_vec9.vec2)(node.position)
+        });
+      }
+      return true;
+    }
+    /**
+     * Resize a node (clamped to the same limits as interactive resizing)
+     *
+     * This ignores the `resizeNodes` capability and the node's `resizable` flag,
+     * which only restrict user interaction
+     */
+    resizeNode(nodeId, size, options = {}) {
+      const node = this.graph.nodes.find((n) => n.id === nodeId);
+      if (!node) {
+        return false;
+      }
+      const from = (0, import_vec9.vec2)(node.size);
+      node.size = clampVec(size, (0, import_vec9.vec2)(NODE_MIN_SIZE), (0, import_vec9.vec2)(NODE_MAX_SIZE));
+      if (options.immediate) {
+        this.ensureNodeState(node).actualSize = (0, import_vec9.vec2)(node.size);
+      }
+      if (from.x !== node.size.x || from.y !== node.size.y) {
+        this.eventBus.emit("nodeResized", {
+          nodeId,
+          from,
+          to: (0, import_vec9.vec2)(node.size)
+        });
+      }
+      return true;
+    }
+    /**
+     * Update a node's label, theme, or resizable/deletable flags
+     *
+     * Only the properties present in `patch` are changed; pass `undefined` to
+     * clear the label or theme
+     */
+    updateNode(nodeId, patch) {
+      const node = this.graph.nodes.find((n) => n.id === nodeId);
+      if (!node) {
+        return false;
+      }
+      if ("label" in patch) {
+        node.label = patch.label;
+      }
+      if ("theme" in patch) {
+        node.theme = patch.theme;
+      }
+      if ("resizable" in patch) {
+        node.resizable = patch.resizable;
+      }
+      if ("deletable" in patch) {
+        node.deletable = patch.deletable;
+      }
+      this.eventBus.emit("nodeUpdated", {
+        nodeId,
+        node: this.cloneNode(node)
+      });
+      return true;
+    }
+    /**
+     * Replace an edge's theme overrides, or pass `undefined` to clear them
+     */
+    setEdgeTheme(a, b, theme) {
+      const edge = this.findEdge(a, b);
+      if (!edge) {
+        return false;
+      }
+      edge.theme = theme;
+      this.eventBus.emit("edgeUpdated", {
+        edge: this.cloneEdge(edge)
+      });
+      return true;
+    }
     getGraph() {
       return this.serialize();
     }
@@ -4398,6 +4655,10 @@ InputManager.DEFAULT_OPTIONS = {
       this.draggingNodeId = null;
       this.resizingNodeId = null;
       this.creatingEdge = null;
+      if (this.selectedNodeId !== null) {
+        this.selectedNodeId = null;
+        this.eventBus.emit("nodeSelected", { nodeId: null });
+      }
       this.eventBus.emit("graphLoaded", {
         graph: this.serialize()
       });
@@ -4410,7 +4671,9 @@ InputManager.DEFAULT_OPTIONS = {
       if (document2.layout) {
         this.camera.positionImmediate = (0, import_vec9.vec2)(document2.layout.cameraPosition);
         this.camera.scale = document2.layout.cameraScale;
-        this.selectNode(document2.layout.selectedNodeId);
+        if (document2.layout.selectedNodeId !== null) {
+          this.selectNode(document2.layout.selectedNodeId);
+        }
       }
     }
     loadFromDomain(domain, options = {}) {
@@ -4846,9 +5109,22 @@ InputManager.DEFAULT_OPTIONS = {
       );
     }
     draw() {
+      this.context.setTransform(1, 0, 0, 1, 0, 0);
       this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
       this.context.save();
       this.camera.setTransforms(this.context);
+      if (this.pixelRatio !== 1) {
+        const m = this.context.getTransform();
+        const r = this.pixelRatio;
+        this.context.setTransform(
+          m.a * r,
+          m.b * r,
+          m.c * r,
+          m.d * r,
+          m.e * r,
+          m.f * r
+        );
+      }
       if (this.options.showGrid) {
         this.drawGrid();
       }
@@ -4867,7 +5143,10 @@ InputManager.DEFAULT_OPTIONS = {
       this.context.restore();
     }
     update(dt) {
-      _GraphBuilder.screen = (0, import_vec9.vec2)(this.canvas.width, this.canvas.height);
+      if (this.canvas.clientWidth !== this.cssSize.x || this.canvas.clientHeight !== this.cssSize.y || this.resolvePixelRatio() !== this.pixelRatio) {
+        this.resize();
+      }
+      _GraphBuilder.screen = (0, import_vec9.vec2)(this.cssSize);
       const interactionsEnabled = this.isInteractionEnabled();
       if (interactionsEnabled && import_input_manager.default.keyDown("Space") && this.tool !== "pan" /* Pan */) {
         this.setTool("pan" /* Pan */, true);
@@ -4876,7 +5155,7 @@ InputManager.DEFAULT_OPTIONS = {
         this.resetTool();
       }
       this.updateCamera(dt, interactionsEnabled);
-      this.camera.update(_GraphBuilder.screen);
+      this.camera.update(this.cssSize);
       const mouse = this.camera.screenToWorld(import_input_manager.default.mousePosition);
       if (interactionsEnabled) {
         this.updatePortStates(mouse);
@@ -4951,10 +5230,10 @@ InputManager.DEFAULT_OPTIONS = {
         );
       }
       if (import_input_manager.default.mouseWheelUp()) {
-        this.camera.scale -= CAMERA_ZOOM_STEP;
+        this.camera.scale += CAMERA_ZOOM_STEP;
       }
       if (import_input_manager.default.mouseWheelDown()) {
-        this.camera.scale += CAMERA_ZOOM_STEP;
+        this.camera.scale -= CAMERA_ZOOM_STEP;
       }
     }
     updatePortStates(mouse) {
@@ -5148,6 +5427,13 @@ InputManager.DEFAULT_OPTIONS = {
         this.removeNode(hoveredNode.id);
         return;
       }
+      if (this.tool === "select" /* Select */ && this.hoveredEdgeId && !hoveredNode && !hoveredPort && import_input_manager.default.mousePressed() && import_input_manager.default.keyDown("ControlLeft")) {
+        const hoveredEdge = this.findEdgeByKey(this.hoveredEdgeId);
+        if (hoveredEdge) {
+          this.removeEdge(hoveredEdge.a, hoveredEdge.b);
+        }
+        return;
+      }
       if (hoveredNode && hoveredNodeState?.deleteHovered && import_input_manager.default.mousePressed()) {
         this.removeNode(hoveredNode.id);
         return;
@@ -5156,15 +5442,15 @@ InputManager.DEFAULT_OPTIONS = {
         this.createNode(mouse);
       }
       if (this.options.capabilities.createEdges && hoveredPort && import_input_manager.default.mousePressed()) {
-        const incoming = this.findIncomingEdgeForPort({
-          nodeId: hoveredPort.nodeId,
-          portId: hoveredPort.portId
-        });
-        if (hoveredPort.type === "input" /* Input */ && incoming) {
-          this.removeEdge(incoming.a, incoming.b);
-          const source = this.resolvePortEndpoint(incoming.a);
-          if (source) {
-            this.startCreatingEdge(source);
+        const port = this.resolveNodeAndPort(hoveredPort)?.port;
+        const incoming = this.findIncomingEdgesForPort(hoveredPort);
+        if (hoveredPort.type === "input" /* Input */ && incoming.length > 0 && port && !this.allowsMultipleIncomingEdges(port)) {
+          const detached = incoming[0];
+          if (this.removeEdge(detached.a, detached.b)) {
+            const source = this.resolvePortEndpoint(detached.a);
+            if (source) {
+              this.startCreatingEdge(source);
+            }
           }
         } else {
           this.startCreatingEdge(hoveredPort);
@@ -5252,6 +5538,23 @@ InputManager.DEFAULT_OPTIONS = {
     handleKeyboardShortcuts() {
       if (import_input_manager.default.keyPressed("Delete") && this.selectedNodeId) {
         this.removeNode(this.selectedNodeId);
+      }
+    }
+    resolvePixelRatio() {
+      const ratio = this.options.pixelRatio ?? window.devicePixelRatio;
+      return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    }
+    setCameraTarget(position, zoom, immediate) {
+      if (immediate) {
+        this.camera.positionImmediate = (0, import_vec9.vec2)(position);
+        if (zoom !== void 0) {
+          this.camera.scaleImmediate = zoom;
+        }
+      } else {
+        this.camera.position = (0, import_vec9.vec2)(position);
+        if (zoom !== void 0) {
+          this.camera.scale = zoom;
+        }
       }
     }
     isInteractionEnabled() {
@@ -5370,11 +5673,12 @@ InputManager.DEFAULT_OPTIONS = {
           reason: "Invalid edge endpoints"
         };
       }
-      const incoming = this.findIncomingEdgeForPort(normalized.b);
-      if (incoming) {
+      const from = this.resolveNodeAndPort(normalized.a);
+      const to = this.resolveNodeAndPort(normalized.b);
+      if (!from || !to) {
         return {
           allowed: false,
-          reason: "Input port already has an incoming edge"
+          reason: "Could not resolve edge endpoints"
         };
       }
       if (this.edgeExists(normalized.a, normalized.b)) {
@@ -5383,16 +5687,14 @@ InputManager.DEFAULT_OPTIONS = {
           reason: "Edge already exists"
         };
       }
-      if (!this.options.canConnectPorts) {
-        return { allowed: true };
-      }
-      const from = this.resolveNodeAndPort(normalized.a);
-      const to = this.resolveNodeAndPort(normalized.b);
-      if (!from || !to) {
+      if (!this.allowsMultipleIncomingEdges(to.port) && this.findIncomingEdgesForPort(normalized.b).length > 0) {
         return {
           allowed: false,
-          reason: "Could not resolve edge endpoints"
+          reason: "Input port already has an incoming edge"
         };
+      }
+      if (!this.options.canConnectPorts) {
+        return { allowed: true };
       }
       return this.options.canConnectPorts({
         fromNode: from.node,
@@ -5442,7 +5744,7 @@ InputManager.DEFAULT_OPTIONS = {
       if (!this.gridViewPort) {
         return;
       }
-      const screen = (0, import_vec9.vec2)(this.canvas.width, this.canvas.height);
+      const screen = (0, import_vec9.vec2)(this.cssSize);
       this.context.save();
       this.context.lineWidth = theme.gridDotLineWidth;
       this.context.strokeStyle = theme.gridDotColor;
@@ -5477,6 +5779,7 @@ InputManager.DEFAULT_OPTIONS = {
         origin,
         canvas: null,
         renderRevision: -1,
+        pixelRatio: 1,
         draw: (context) => {
           this.drawGridChunk(context, chunk);
         }
@@ -5535,7 +5838,7 @@ InputManager.DEFAULT_OPTIONS = {
     }
     drawGridChunkCached(context, chunk) {
       const chunkCanvasSize = this.gridChunkWorldSize() + GRID_CHUNK_PADDING * 2;
-      if (!chunk.canvas || chunk.canvas.width !== chunkCanvasSize || chunk.canvas.height !== chunkCanvasSize || chunk.renderRevision !== this.gridRenderRevision) {
+      if (!chunk.canvas || chunk.pixelRatio !== this.pixelRatio || chunk.canvas.width !== Math.ceil(chunkCanvasSize * this.pixelRatio) || chunk.renderRevision !== this.gridRenderRevision) {
         this.renderGridChunkToCanvas(chunk, chunkCanvasSize);
       }
       if (!chunk.canvas) {
@@ -5544,18 +5847,22 @@ InputManager.DEFAULT_OPTIONS = {
       context.drawImage(
         chunk.canvas,
         chunk.origin.x - GRID_CHUNK_PADDING,
-        chunk.origin.y - GRID_CHUNK_PADDING
+        chunk.origin.y - GRID_CHUNK_PADDING,
+        chunkCanvasSize,
+        chunkCanvasSize
       );
     }
     renderGridChunkToCanvas(chunk, chunkCanvasSize) {
+      const pixelRatio = this.pixelRatio;
       const canvas = chunk.canvas ?? document.createElement("canvas");
-      canvas.width = chunkCanvasSize;
-      canvas.height = chunkCanvasSize;
+      canvas.width = Math.ceil(chunkCanvasSize * pixelRatio);
+      canvas.height = Math.ceil(chunkCanvasSize * pixelRatio);
       const context = canvas.getContext("2d");
       if (!context) {
         return;
       }
       context.clearRect(0, 0, canvas.width, canvas.height);
+      context.scale(pixelRatio, pixelRatio);
       context.lineWidth = this.options.theme.gridDotLineWidth;
       context.strokeStyle = this.options.theme.gridDotColor;
       const gridSize = this.options.gridSize;
@@ -5573,6 +5880,7 @@ InputManager.DEFAULT_OPTIONS = {
       }
       chunk.canvas = canvas;
       chunk.renderRevision = this.gridRenderRevision;
+      chunk.pixelRatio = pixelRatio;
     }
     gridChunkWorldSize() {
       return this.options.gridSize * GRID_CHUNK_CELLS;
@@ -6687,24 +6995,11 @@ InputManager.DEFAULT_OPTIONS = {
         ...options
       });
     }
-    selectNode(nodeId) {
-      this.selectedNodeId = nodeId;
-      for (const node of this.graph.nodes) {
-        const state = this.ensureNodeState(node);
-        state.selected = node.id === nodeId;
-      }
-      if (nodeId !== null) {
-        const index = this.graph.nodes.findIndex((node) => node.id === nodeId);
-        if (index !== -1) {
-          const node = this.graph.nodes[index];
-          this.graph.nodes.splice(index, 1);
-          this.graph.nodes.push(node);
-        }
-      }
-      this.eventBus.emit("nodeSelected", { nodeId });
+    findIncomingEdgesForPort(portRef) {
+      return this.graph.edges.filter((edge) => this.portRefEq(edge.b, portRef));
     }
-    findIncomingEdgeForPort(portRef) {
-      return this.graph.edges.find((edge) => this.portRefEq(edge.b, portRef)) ?? null;
+    allowsMultipleIncomingEdges(port) {
+      return port.allowMultipleIncomingEdges ?? this.options.allowMultipleIncomingEdges;
     }
     findEdge(a, b) {
       return this.graph.edges.find(
@@ -6864,6 +7159,21 @@ InputManager.DEFAULT_OPTIONS = {
           a: { ...edge.a },
           b: { ...edge.b }
         }))
+      };
+    }
+    cloneNode(node) {
+      return {
+        ...node,
+        position: (0, import_vec9.vec2)(node.position),
+        size: (0, import_vec9.vec2)(node.size),
+        ports: node.ports.map((port) => ({ ...port }))
+      };
+    }
+    cloneEdge(edge) {
+      return {
+        ...edge,
+        a: { ...edge.a },
+        b: { ...edge.b }
       };
     }
     portRefEq(a, b) {

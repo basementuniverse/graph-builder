@@ -19,6 +19,7 @@ export type Port<TPortData = unknown> = {
     layout?: PortLayout;
     theme?: Partial<PortTheme>;
     edgeTheme?: Partial<EdgeTheme>;
+    allowMultipleIncomingEdges?: boolean;
     data?: TPortData;
 };
 export type PortRef = {

@@ -108,6 +108,7 @@ type GridChunk = {
   origin: vec2;
   canvas: HTMLCanvasElement | null;
   renderRevision: number;
+  pixelRatio: number;
   draw: (
     context: CanvasRenderingContext2D,
     screen: vec2,
@@ -130,9 +131,13 @@ export default class GraphBuilder<
 > {
   public static screen: vec2 = vec2();
 
-  private static inputInitialised = false;
+  // InputManager is a page-wide singleton, so only one builder can own it; the
+  // owner releases it on dispose so that a later builder can re-initialise it
+  private static inputOwner: GraphBuilder<any, any, any> | null = null;
 
   private canvas: HTMLCanvasElement;
+  private pixelRatio = 1;
+  private cssSize: vec2 = vec2();
   private context: CanvasRenderingContext2D;
   private frameTimer: FrameTimer;
   private camera: Camera;
@@ -195,6 +200,14 @@ export default class GraphBuilder<
 
   private readonly handleCanvasPointerDown = () => {
     this.focusCanvas();
+  };
+
+  // The mouse wheel zooms the camera while the canvas is focused, so stop it
+  // from also scrolling the page
+  private readonly handleCanvasWheel = (e: WheelEvent) => {
+    if (this.isInteractionEnabled()) {
+      e.preventDefault();
+    }
   };
 
   private readonly handleWindowPointerUp = () => {
@@ -309,6 +322,9 @@ export default class GraphBuilder<
       this.handleCanvasPointerDown,
       false
     );
+    this.canvas.addEventListener('wheel', this.handleCanvasWheel, {
+      passive: false,
+    });
     window.addEventListener('pointerup', this.handleWindowPointerUp, false);
     window.addEventListener(
       'pointercancel',
@@ -329,6 +345,8 @@ export default class GraphBuilder<
       showGrid: options.showGrid ?? true,
       autoStart: options.autoStart ?? true,
       allowSelfConnection: options.allowSelfConnection ?? false,
+      allowMultipleIncomingEdges: options.allowMultipleIncomingEdges ?? false,
+      pixelRatio: options.pixelRatio,
       canConnectPorts: options.canConnectPorts,
       resolveEdgeTheme: options.resolveEdgeTheme,
       camera: options.camera ?? {},
@@ -372,14 +390,23 @@ export default class GraphBuilder<
     });
 
     this.frameTimer = new FrameTimer({ minFPS: FPS_MIN });
-    Debug.initialise();
 
-    if (!GraphBuilder.inputInitialised) {
+    // Debug is a page-wide singleton which throws if initialised twice (e.g.
+    // by a previous builder, or by the host application)
+    try {
+      Debug.initialise();
+    } catch {
+      // Already initialised
+    }
+
+    // If InputManager is already initialised (by another builder, or by the
+    // host application) then use it as-is
+    if (!InputManager.isInitialised()) {
       InputManager.initialise({
         element: this.canvas,
         preventContextMenu: true,
       });
-      GraphBuilder.inputInitialised = true;
+      GraphBuilder.inputOwner = this;
     }
 
     window.addEventListener('resize', this.handleResize, false);
@@ -442,6 +469,7 @@ export default class GraphBuilder<
       this.handleCanvasPointerDown,
       false
     );
+    this.canvas.removeEventListener('wheel', this.handleCanvasWheel);
     window.removeEventListener('pointerup', this.handleWindowPointerUp, false);
     window.removeEventListener(
       'pointercancel',
@@ -450,6 +478,10 @@ export default class GraphBuilder<
     );
     window.removeEventListener('blur', this.handleWindowBlur, false);
     window.removeEventListener('resize', this.handleResize, false);
+    if (GraphBuilder.inputOwner === this) {
+      InputManager.dispose();
+      GraphBuilder.inputOwner = null;
+    }
     this.clearAllEffects();
     this.resetGridViewPort();
     this.clearInteractionState();
@@ -463,8 +495,19 @@ export default class GraphBuilder<
   }
 
   public resize() {
-    this.canvas.width = this.canvas.clientWidth;
-    this.canvas.height = this.canvas.clientHeight;
+    this.pixelRatio = this.resolvePixelRatio();
+    this.cssSize = vec2(this.canvas.clientWidth, this.canvas.clientHeight);
+
+    // Assigning width/height clears the canvas even when unchanged, so only
+    // assign when needed
+    const width = Math.round(this.cssSize.x * this.pixelRatio);
+    const height = Math.round(this.cssSize.y * this.pixelRatio);
+    if (this.canvas.width !== width) {
+      this.canvas.width = width;
+    }
+    if (this.canvas.height !== height) {
+      this.canvas.height = height;
+    }
   }
 
   public getTool() {
@@ -559,6 +602,304 @@ export default class GraphBuilder<
     this.camera.scale += delta;
   }
 
+  /**
+   * Convert a position in CSS pixels relative to the canvas into world space
+   */
+  public screenToWorld(position: vec2): vec2 {
+    return this.camera.screenToWorld(position);
+  }
+
+  /**
+   * Convert a world-space position into CSS pixels relative to the canvas
+   */
+  public worldToScreen(position: vec2): vec2 {
+    return this.camera.worldToScreen(position);
+  }
+
+  /**
+   * Centre the camera on a node, optionally selecting it and changing the zoom
+   */
+  public focusNode(
+    nodeId: string,
+    options: { select?: boolean; zoom?: number; immediate?: boolean } = {}
+  ): boolean {
+    const node = this.graph.nodes.find(n => n.id === nodeId);
+    if (!node) {
+      return false;
+    }
+
+    this.setCameraTarget(
+      vec2.add(node.position, vec2.div(node.size, 2)),
+      options.zoom,
+      options.immediate ?? false
+    );
+
+    if (options.select) {
+      this.selectNode(nodeId);
+    }
+
+    return true;
+  }
+
+  /**
+   * Position and zoom the camera so that all nodes (or the specified nodes)
+   * fit inside the canvas
+   */
+  public zoomToFit(
+    options: { nodeIds?: string[]; padding?: number; immediate?: boolean } = {}
+  ): boolean {
+    const nodes = options.nodeIds
+      ? this.graph.nodes.filter(node => options.nodeIds!.includes(node.id))
+      : this.graph.nodes;
+    if (nodes.length === 0) {
+      return false;
+    }
+
+    const min = vec2(Infinity, Infinity);
+    const max = vec2(-Infinity, -Infinity);
+    for (const node of nodes) {
+      min.x = Math.min(min.x, node.position.x);
+      min.y = Math.min(min.y, node.position.y);
+      max.x = Math.max(max.x, node.position.x + node.size.x);
+      max.y = Math.max(max.y, node.position.y + node.size.y);
+    }
+
+    const padding = Math.max(0, options.padding ?? GRID_SIZE);
+    const available = vec2.sub(this.cssSize, padding * 2);
+    const bounds = vec2.sub(max, min);
+
+    // If the canvas has no size yet (e.g. it isn't in the document) then just
+    // centre the camera without changing the zoom
+    const zoom =
+      available.x > 0 && available.y > 0
+        ? Math.min(
+            available.x / Math.max(1, bounds.x),
+            available.y / Math.max(1, bounds.y)
+          )
+        : undefined;
+
+    this.setCameraTarget(
+      vec2.add(min, vec2.div(bounds, 2)),
+      zoom,
+      options.immediate ?? false
+    );
+
+    return true;
+  }
+
+  public getSelectedNodeId(): string | null {
+    return this.selectedNodeId;
+  }
+
+  /**
+   * Select a node (bringing it to the front), or pass null to clear the
+   * selection
+   *
+   * Returns false if the node doesn't exist
+   */
+  public selectNode(nodeId: string | null): boolean {
+    if (nodeId !== null && !this.graph.nodes.some(n => n.id === nodeId)) {
+      return false;
+    }
+
+    this.selectedNodeId = nodeId;
+    for (const node of this.graph.nodes) {
+      const state = this.ensureNodeState(node);
+      state.selected = node.id === nodeId;
+    }
+
+    if (nodeId !== null) {
+      const index = this.graph.nodes.findIndex(node => node.id === nodeId);
+      if (index !== -1) {
+        const node = this.graph.nodes[index];
+        this.graph.nodes.splice(index, 1);
+        this.graph.nodes.push(node);
+      }
+    }
+
+    this.eventBus.emit('nodeSelected', { nodeId });
+
+    return true;
+  }
+
+  /**
+   * Cancel any in-progress user interaction (dragging or resizing a node,
+   * creating an edge, or panning)
+   */
+  public cancelInteraction() {
+    this.cancelActiveInteractions();
+  }
+
+  public getNode(nodeId: string): Node<TNodeData, TPortData> | null {
+    const node = this.graph.nodes.find(n => n.id === nodeId);
+    return node ? this.cloneNode(node) : null;
+  }
+
+  /**
+   * Find the edge between two ports (in either order)
+   */
+  public getEdge(a: PortRef, b: PortRef): Edge<TEdgeData> | null {
+    const edge = this.findEdge(a, b);
+    return edge ? this.cloneEdge(edge) : null;
+  }
+
+  /**
+   * Get the edges connected to a node
+   *
+   * `TraversalDirection.In` returns edges ending at this node,
+   * `TraversalDirection.Out` returns edges starting at this node
+   */
+  public getEdgesForNode(
+    nodeId: string,
+    direction: TraversalDirection = TraversalDirection.Both
+  ): Edge<TEdgeData>[] {
+    return this.graph.edges
+      .filter(
+        edge =>
+          (direction !== TraversalDirection.In && edge.a.nodeId === nodeId) ||
+          (direction !== TraversalDirection.Out && edge.b.nodeId === nodeId)
+      )
+      .map(edge => this.cloneEdge(edge));
+  }
+
+  public getEdgesForPort(portRef: PortRef): Edge<TEdgeData>[] {
+    return this.graph.edges
+      .filter(
+        edge =>
+          this.portRefEq(edge.a, portRef) || this.portRefEq(edge.b, portRef)
+      )
+      .map(edge => this.cloneEdge(edge));
+  }
+
+  /**
+   * Move a node to a new position
+   *
+   * Like `arrangeGraph`, this ignores the `moveNodes` capability (which only
+   * restricts user interaction) and doesn't snap to the grid
+   */
+  public moveNode(
+    nodeId: string,
+    position: vec2,
+    options: { immediate?: boolean } = {}
+  ): boolean {
+    const node = this.graph.nodes.find(n => n.id === nodeId);
+    if (!node) {
+      return false;
+    }
+
+    const from = vec2(node.position);
+    node.position = vec2(position);
+    if (options.immediate) {
+      this.ensureNodeState(node).actualPosition = vec2(position);
+    }
+
+    if (from.x !== node.position.x || from.y !== node.position.y) {
+      this.eventBus.emit('nodeMoved', {
+        nodeId,
+        from,
+        to: vec2(node.position),
+      });
+    }
+
+    return true;
+  }
+
+  /**
+   * Resize a node (clamped to the same limits as interactive resizing)
+   *
+   * This ignores the `resizeNodes` capability and the node's `resizable` flag,
+   * which only restrict user interaction
+   */
+  public resizeNode(
+    nodeId: string,
+    size: vec2,
+    options: { immediate?: boolean } = {}
+  ): boolean {
+    const node = this.graph.nodes.find(n => n.id === nodeId);
+    if (!node) {
+      return false;
+    }
+
+    const from = vec2(node.size);
+    node.size = clampVec(size, vec2(NODE_MIN_SIZE), vec2(NODE_MAX_SIZE));
+    if (options.immediate) {
+      this.ensureNodeState(node).actualSize = vec2(node.size);
+    }
+
+    if (from.x !== node.size.x || from.y !== node.size.y) {
+      this.eventBus.emit('nodeResized', {
+        nodeId,
+        from,
+        to: vec2(node.size),
+      });
+    }
+
+    return true;
+  }
+
+  /**
+   * Update a node's label, theme, or resizable/deletable flags
+   *
+   * Only the properties present in `patch` are changed; pass `undefined` to
+   * clear the label or theme
+   */
+  public updateNode(
+    nodeId: string,
+    patch: Partial<
+      Pick<
+        Node<TNodeData, TPortData>,
+        'label' | 'theme' | 'resizable' | 'deletable'
+      >
+    >
+  ): boolean {
+    const node = this.graph.nodes.find(n => n.id === nodeId);
+    if (!node) {
+      return false;
+    }
+
+    if ('label' in patch) {
+      node.label = patch.label;
+    }
+    if ('theme' in patch) {
+      node.theme = patch.theme;
+    }
+    if ('resizable' in patch) {
+      node.resizable = patch.resizable;
+    }
+    if ('deletable' in patch) {
+      node.deletable = patch.deletable;
+    }
+
+    this.eventBus.emit('nodeUpdated', {
+      nodeId,
+      node: this.cloneNode(node),
+    });
+
+    return true;
+  }
+
+  /**
+   * Replace an edge's theme overrides, or pass `undefined` to clear them
+   */
+  public setEdgeTheme(
+    a: PortRef,
+    b: PortRef,
+    theme: Partial<EdgeTheme> | undefined
+  ): boolean {
+    const edge = this.findEdge(a, b);
+    if (!edge) {
+      return false;
+    }
+
+    edge.theme = theme;
+
+    this.eventBus.emit('edgeUpdated', {
+      edge: this.cloneEdge(edge),
+    });
+
+    return true;
+  }
+
   public getGraph(): Graph<TNodeData, TEdgeData, TPortData> {
     return this.serialize();
   }
@@ -633,6 +974,11 @@ export default class GraphBuilder<
     this.resizingNodeId = null;
     this.creatingEdge = null;
 
+    if (this.selectedNodeId !== null) {
+      this.selectedNodeId = null;
+      this.eventBus.emit('nodeSelected', { nodeId: null });
+    }
+
     this.eventBus.emit('graphLoaded', {
       graph: this.serialize(),
     });
@@ -649,7 +995,9 @@ export default class GraphBuilder<
     if (document.layout) {
       this.camera.positionImmediate = vec2(document.layout.cameraPosition);
       this.camera.scale = document.layout.cameraScale;
-      this.selectNode(document.layout.selectedNodeId);
+      if (document.layout.selectedNodeId !== null) {
+        this.selectNode(document.layout.selectedNodeId);
+      }
     }
   }
 
@@ -1257,10 +1605,25 @@ export default class GraphBuilder<
   }
 
   public draw() {
+    this.context.setTransform(1, 0, 0, 1, 0, 0);
     this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     this.context.save();
     this.camera.setTransforms(this.context);
+
+    // The camera works in CSS pixels, so scale up to backing-store pixels
+    if (this.pixelRatio !== 1) {
+      const m = this.context.getTransform();
+      const r = this.pixelRatio;
+      this.context.setTransform(
+        m.a * r,
+        m.b * r,
+        m.c * r,
+        m.d * r,
+        m.e * r,
+        m.f * r
+      );
+    }
 
     if (this.options.showGrid) {
       this.drawGrid();
@@ -1283,7 +1646,17 @@ export default class GraphBuilder<
   }
 
   public update(dt: number) {
-    GraphBuilder.screen = vec2(this.canvas.width, this.canvas.height);
+    // Pick up changes to the canvas size or pixel ratio which don't trigger a
+    // window resize (e.g. the canvas being moved to a different container)
+    if (
+      this.canvas.clientWidth !== this.cssSize.x ||
+      this.canvas.clientHeight !== this.cssSize.y ||
+      this.resolvePixelRatio() !== this.pixelRatio
+    ) {
+      this.resize();
+    }
+
+    GraphBuilder.screen = vec2(this.cssSize);
 
     const interactionsEnabled = this.isInteractionEnabled();
 
@@ -1303,7 +1676,7 @@ export default class GraphBuilder<
     }
 
     this.updateCamera(dt, interactionsEnabled);
-    this.camera.update(GraphBuilder.screen);
+    this.camera.update(this.cssSize);
 
     const mouse = this.camera.screenToWorld(InputManager.mousePosition);
 
@@ -1388,11 +1761,12 @@ export default class GraphBuilder<
       );
     }
 
+    // Scrolling up (away from the user) zooms in
     if (InputManager.mouseWheelUp()) {
-      this.camera.scale -= CAMERA_ZOOM_STEP;
+      this.camera.scale += CAMERA_ZOOM_STEP;
     }
     if (InputManager.mouseWheelDown()) {
-      this.camera.scale += CAMERA_ZOOM_STEP;
+      this.camera.scale -= CAMERA_ZOOM_STEP;
     }
   }
 
@@ -1655,6 +2029,21 @@ export default class GraphBuilder<
     }
 
     if (
+      this.tool === ToolMode.Select &&
+      this.hoveredEdgeId &&
+      !hoveredNode &&
+      !hoveredPort &&
+      InputManager.mousePressed() &&
+      InputManager.keyDown('ControlLeft')
+    ) {
+      const hoveredEdge = this.findEdgeByKey(this.hoveredEdgeId);
+      if (hoveredEdge) {
+        this.removeEdge(hoveredEdge.a, hoveredEdge.b);
+      }
+      return;
+    }
+
+    if (
       hoveredNode &&
       hoveredNodeState?.deleteHovered &&
       InputManager.mousePressed()
@@ -1679,16 +2068,24 @@ export default class GraphBuilder<
       hoveredPort &&
       InputManager.mousePressed()
     ) {
-      const incoming = this.findIncomingEdgeForPort({
-        nodeId: hoveredPort.nodeId,
-        portId: hoveredPort.portId,
-      });
+      const port = this.resolveNodeAndPort(hoveredPort)?.port;
+      const incoming = this.findIncomingEdgesForPort(hoveredPort);
 
-      if (hoveredPort.type === PortType.Input && incoming) {
-        this.removeEdge(incoming.a, incoming.b);
-        const source = this.resolvePortEndpoint(incoming.a);
-        if (source) {
-          this.startCreatingEdge(source);
+      // Pressing a single-edge input port that's already connected detaches
+      // its edge so it can be re-connected; multi-edge input ports behave
+      // like output ports and always start a new edge
+      if (
+        hoveredPort.type === PortType.Input &&
+        incoming.length > 0 &&
+        port &&
+        !this.allowsMultipleIncomingEdges(port)
+      ) {
+        const detached = incoming[0];
+        if (this.removeEdge(detached.a, detached.b)) {
+          const source = this.resolvePortEndpoint(detached.a);
+          if (source) {
+            this.startCreatingEdge(source);
+          }
         }
       } else {
         this.startCreatingEdge(hoveredPort);
@@ -1806,6 +2203,29 @@ export default class GraphBuilder<
   private handleKeyboardShortcuts() {
     if (InputManager.keyPressed('Delete') && this.selectedNodeId) {
       this.removeNode(this.selectedNodeId);
+    }
+  }
+
+  private resolvePixelRatio() {
+    const ratio = this.options.pixelRatio ?? window.devicePixelRatio;
+    return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  }
+
+  private setCameraTarget(
+    position: vec2,
+    zoom: number | undefined,
+    immediate: boolean
+  ) {
+    if (immediate) {
+      this.camera.positionImmediate = vec2(position);
+      if (zoom !== undefined) {
+        this.camera.scaleImmediate = zoom;
+      }
+    } else {
+      this.camera.position = vec2(position);
+      if (zoom !== undefined) {
+        this.camera.scale = zoom;
+      }
     }
   }
 
@@ -1954,11 +2374,12 @@ export default class GraphBuilder<
       };
     }
 
-    const incoming = this.findIncomingEdgeForPort(normalized.b);
-    if (incoming) {
+    const from = this.resolveNodeAndPort(normalized.a);
+    const to = this.resolveNodeAndPort(normalized.b);
+    if (!from || !to) {
       return {
         allowed: false,
-        reason: 'Input port already has an incoming edge',
+        reason: 'Could not resolve edge endpoints',
       };
     }
 
@@ -1969,17 +2390,18 @@ export default class GraphBuilder<
       };
     }
 
-    if (!this.options.canConnectPorts) {
-      return { allowed: true };
-    }
-
-    const from = this.resolveNodeAndPort(normalized.a);
-    const to = this.resolveNodeAndPort(normalized.b);
-    if (!from || !to) {
+    if (
+      !this.allowsMultipleIncomingEdges(to.port) &&
+      this.findIncomingEdgesForPort(normalized.b).length > 0
+    ) {
       return {
         allowed: false,
-        reason: 'Could not resolve edge endpoints',
+        reason: 'Input port already has an incoming edge',
       };
+    }
+
+    if (!this.options.canConnectPorts) {
+      return { allowed: true };
     }
 
     return this.options.canConnectPorts({
@@ -2046,7 +2468,7 @@ export default class GraphBuilder<
       return;
     }
 
-    const screen = vec2(this.canvas.width, this.canvas.height);
+    const screen = vec2(this.cssSize);
 
     this.context.save();
     this.context.lineWidth = theme.gridDotLineWidth;
@@ -2086,6 +2508,7 @@ export default class GraphBuilder<
       origin,
       canvas: null,
       renderRevision: -1,
+      pixelRatio: 1,
       draw: context => {
         this.drawGridChunk(context, chunk);
       },
@@ -2163,8 +2586,8 @@ export default class GraphBuilder<
 
     if (
       !chunk.canvas ||
-      chunk.canvas.width !== chunkCanvasSize ||
-      chunk.canvas.height !== chunkCanvasSize ||
+      chunk.pixelRatio !== this.pixelRatio ||
+      chunk.canvas.width !== Math.ceil(chunkCanvasSize * this.pixelRatio) ||
       chunk.renderRevision !== this.gridRenderRevision
     ) {
       this.renderGridChunkToCanvas(chunk, chunkCanvasSize);
@@ -2177,14 +2600,19 @@ export default class GraphBuilder<
     context.drawImage(
       chunk.canvas,
       chunk.origin.x - GRID_CHUNK_PADDING,
-      chunk.origin.y - GRID_CHUNK_PADDING
+      chunk.origin.y - GRID_CHUNK_PADDING,
+      chunkCanvasSize,
+      chunkCanvasSize
     );
   }
 
   private renderGridChunkToCanvas(chunk: GridChunk, chunkCanvasSize: number) {
+    // Render at the canvas pixel ratio so the grid stays sharp on high-DPI
+    // displays
+    const pixelRatio = this.pixelRatio;
     const canvas = chunk.canvas ?? document.createElement('canvas');
-    canvas.width = chunkCanvasSize;
-    canvas.height = chunkCanvasSize;
+    canvas.width = Math.ceil(chunkCanvasSize * pixelRatio);
+    canvas.height = Math.ceil(chunkCanvasSize * pixelRatio);
 
     const context = canvas.getContext('2d');
     if (!context) {
@@ -2192,6 +2620,7 @@ export default class GraphBuilder<
     }
 
     context.clearRect(0, 0, canvas.width, canvas.height);
+    context.scale(pixelRatio, pixelRatio);
     context.lineWidth = this.options.theme.gridDotLineWidth;
     context.strokeStyle = this.options.theme.gridDotColor;
 
@@ -2211,6 +2640,7 @@ export default class GraphBuilder<
 
     chunk.canvas = canvas;
     chunk.renderRevision = this.gridRenderRevision;
+    chunk.pixelRatio = pixelRatio;
   }
 
   private gridChunkWorldSize() {
@@ -3591,28 +4021,13 @@ export default class GraphBuilder<
     });
   }
 
-  private selectNode(nodeId: string | null) {
-    this.selectedNodeId = nodeId;
-    for (const node of this.graph.nodes) {
-      const state = this.ensureNodeState(node);
-      state.selected = node.id === nodeId;
-    }
-
-    if (nodeId !== null) {
-      const index = this.graph.nodes.findIndex(node => node.id === nodeId);
-      if (index !== -1) {
-        const node = this.graph.nodes[index];
-        this.graph.nodes.splice(index, 1);
-        this.graph.nodes.push(node);
-      }
-    }
-
-    this.eventBus.emit('nodeSelected', { nodeId });
+  private findIncomingEdgesForPort(portRef: PortRef): Edge<TEdgeData>[] {
+    return this.graph.edges.filter(edge => this.portRefEq(edge.b, portRef));
   }
 
-  private findIncomingEdgeForPort(portRef: PortRef): Edge<TEdgeData> | null {
+  private allowsMultipleIncomingEdges(port: Port<TPortData>): boolean {
     return (
-      this.graph.edges.find(edge => this.portRefEq(edge.b, portRef)) ?? null
+      port.allowMultipleIncomingEdges ?? this.options.allowMultipleIncomingEdges
     );
   }
 
@@ -3826,6 +4241,25 @@ export default class GraphBuilder<
         a: { ...edge.a },
         b: { ...edge.b },
       })),
+    };
+  }
+
+  private cloneNode(
+    node: Node<TNodeData, TPortData>
+  ): Node<TNodeData, TPortData> {
+    return {
+      ...node,
+      position: vec2(node.position),
+      size: vec2(node.size),
+      ports: node.ports.map(port => ({ ...port })),
+    };
+  }
+
+  private cloneEdge(edge: Edge<TEdgeData>): Edge<TEdgeData> {
+    return {
+      ...edge,
+      a: { ...edge.a },
+      b: { ...edge.b },
     };
   }
 

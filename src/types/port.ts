@@ -18,6 +18,14 @@ export type Port<TPortData = unknown> = {
   layout?: PortLayout;
   theme?: Partial<PortTheme>;
   edgeTheme?: Partial<EdgeTheme>;
+
+  /**
+   * Allow this input port to accept more than one incoming edge.
+   *
+   * Overrides the builder's `allowMultipleIncomingEdges` option for this port.
+   * Has no effect on output ports, which always accept multiple edges.
+   */
+  allowMultipleIncomingEdges?: boolean;
   data?: TPortData;
 };
 

@@ -21,7 +21,9 @@ const GRID_DOT_SIZE = 8;
 const GRID_CHUNK_PADDING = GRID_DOT_SIZE;
 class GraphBuilder {
     constructor(canvas, options = {}) {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
+        this.pixelRatio = 1;
+        this.cssSize = (0, vec_1.vec2)();
         this.frameHandle = 0;
         this.running = false;
         this.gridViewPort = null;
@@ -66,6 +68,11 @@ class GraphBuilder {
         };
         this.handleCanvasPointerDown = () => {
             this.focusCanvas();
+        };
+        this.handleCanvasWheel = (e) => {
+            if (this.isInteractionEnabled()) {
+                e.preventDefault();
+            }
         };
         this.handleWindowPointerUp = () => {
             if (this.creatingEdge) {
@@ -151,6 +158,9 @@ class GraphBuilder {
         this.canvas.addEventListener('focus', this.handleCanvasFocus, false);
         this.canvas.addEventListener('blur', this.handleCanvasBlur, false);
         this.canvas.addEventListener('pointerdown', this.handleCanvasPointerDown, false);
+        this.canvas.addEventListener('wheel', this.handleCanvasWheel, {
+            passive: false,
+        });
         window.addEventListener('pointerup', this.handleWindowPointerUp, false);
         window.addEventListener('pointercancel', this.handleWindowPointerCancel, false);
         window.addEventListener('blur', this.handleWindowBlur, false);
@@ -165,35 +175,37 @@ class GraphBuilder {
             showGrid: (_c = options.showGrid) !== null && _c !== void 0 ? _c : true,
             autoStart: (_d = options.autoStart) !== null && _d !== void 0 ? _d : true,
             allowSelfConnection: (_e = options.allowSelfConnection) !== null && _e !== void 0 ? _e : false,
+            allowMultipleIncomingEdges: (_f = options.allowMultipleIncomingEdges) !== null && _f !== void 0 ? _f : false,
+            pixelRatio: options.pixelRatio,
             canConnectPorts: options.canConnectPorts,
             resolveEdgeTheme: options.resolveEdgeTheme,
-            camera: (_f = options.camera) !== null && _f !== void 0 ? _f : {},
+            camera: (_g = options.camera) !== null && _g !== void 0 ? _g : {},
             theme: { ...constants_1.DEFAULT_THEME, ...options.theme },
             effects: {
                 ...constants_1.DEFAULT_EFFECTS,
                 ...options.effects,
                 edgeDash: {
                     ...constants_1.DEFAULT_EFFECTS.edgeDash,
-                    ...(_g = options.effects) === null || _g === void 0 ? void 0 : _g.edgeDash,
+                    ...(_h = options.effects) === null || _h === void 0 ? void 0 : _h.edgeDash,
                 },
                 edgeDot: {
                     ...constants_1.DEFAULT_EFFECTS.edgeDot,
-                    ...(_h = options.effects) === null || _h === void 0 ? void 0 : _h.edgeDot,
+                    ...(_j = options.effects) === null || _j === void 0 ? void 0 : _j.edgeDot,
                     animation: {
                         ...constants_1.DEFAULT_EFFECTS.edgeDot.animation,
-                        ...(_k = (_j = options.effects) === null || _j === void 0 ? void 0 : _j.edgeDot) === null || _k === void 0 ? void 0 : _k.animation,
+                        ...(_l = (_k = options.effects) === null || _k === void 0 ? void 0 : _k.edgeDot) === null || _l === void 0 ? void 0 : _l.animation,
                     },
                 },
                 portPulse: {
                     ...constants_1.DEFAULT_EFFECTS.portPulse,
-                    ...(_l = options.effects) === null || _l === void 0 ? void 0 : _l.portPulse,
+                    ...(_m = options.effects) === null || _m === void 0 ? void 0 : _m.portPulse,
                     animation: {
                         ...constants_1.DEFAULT_EFFECTS.portPulse.animation,
-                        ...(_o = (_m = options.effects) === null || _m === void 0 ? void 0 : _m.portPulse) === null || _o === void 0 ? void 0 : _o.animation,
+                        ...(_p = (_o = options.effects) === null || _o === void 0 ? void 0 : _o.portPulse) === null || _p === void 0 ? void 0 : _p.animation,
                     },
                 },
             },
-            callbacks: (_p = options.callbacks) !== null && _p !== void 0 ? _p : {},
+            callbacks: (_q = options.callbacks) !== null && _q !== void 0 ? _q : {},
             capabilities: { ...constants_1.DEFAULT_CAPABILITIES, ...options.capabilities },
         };
         this.canvas.style.backgroundColor = this.options.theme.backgroundColor;
@@ -205,13 +217,17 @@ class GraphBuilder {
             ...this.options.camera,
         });
         this.frameTimer = new frame_timer_1.default({ minFPS: constants_1.FPS_MIN });
-        debug_1.default.initialise();
-        if (!GraphBuilder.inputInitialised) {
+        try {
+            debug_1.default.initialise();
+        }
+        catch {
+        }
+        if (!input_manager_1.default.isInitialised()) {
             input_manager_1.default.initialise({
                 element: this.canvas,
                 preventContextMenu: true,
             });
-            GraphBuilder.inputInitialised = true;
+            GraphBuilder.inputOwner = this;
         }
         window.addEventListener('resize', this.handleResize, false);
         this.resize();
@@ -247,10 +263,15 @@ class GraphBuilder {
         this.canvas.removeEventListener('focus', this.handleCanvasFocus, false);
         this.canvas.removeEventListener('blur', this.handleCanvasBlur, false);
         this.canvas.removeEventListener('pointerdown', this.handleCanvasPointerDown, false);
+        this.canvas.removeEventListener('wheel', this.handleCanvasWheel);
         window.removeEventListener('pointerup', this.handleWindowPointerUp, false);
         window.removeEventListener('pointercancel', this.handleWindowPointerCancel, false);
         window.removeEventListener('blur', this.handleWindowBlur, false);
         window.removeEventListener('resize', this.handleResize, false);
+        if (GraphBuilder.inputOwner === this) {
+            input_manager_1.default.dispose();
+            GraphBuilder.inputOwner = null;
+        }
         this.clearAllEffects();
         this.resetGridViewPort();
         this.clearInteractionState();
@@ -263,8 +284,16 @@ class GraphBuilder {
         this.eventBus.emit('graphCleared', {});
     }
     resize() {
-        this.canvas.width = this.canvas.clientWidth;
-        this.canvas.height = this.canvas.clientHeight;
+        this.pixelRatio = this.resolvePixelRatio();
+        this.cssSize = (0, vec_1.vec2)(this.canvas.clientWidth, this.canvas.clientHeight);
+        const width = Math.round(this.cssSize.x * this.pixelRatio);
+        const height = Math.round(this.cssSize.y * this.pixelRatio);
+        if (this.canvas.width !== width) {
+            this.canvas.width = width;
+        }
+        if (this.canvas.height !== height) {
+            this.canvas.height = height;
+        }
     }
     getTool() {
         return this.tool;
@@ -337,6 +366,166 @@ class GraphBuilder {
         }
         this.camera.scale += delta;
     }
+    screenToWorld(position) {
+        return this.camera.screenToWorld(position);
+    }
+    worldToScreen(position) {
+        return this.camera.worldToScreen(position);
+    }
+    focusNode(nodeId, options = {}) {
+        var _a;
+        const node = this.graph.nodes.find(n => n.id === nodeId);
+        if (!node) {
+            return false;
+        }
+        this.setCameraTarget(vec_1.vec2.add(node.position, vec_1.vec2.div(node.size, 2)), options.zoom, (_a = options.immediate) !== null && _a !== void 0 ? _a : false);
+        if (options.select) {
+            this.selectNode(nodeId);
+        }
+        return true;
+    }
+    zoomToFit(options = {}) {
+        var _a, _b;
+        const nodes = options.nodeIds
+            ? this.graph.nodes.filter(node => options.nodeIds.includes(node.id))
+            : this.graph.nodes;
+        if (nodes.length === 0) {
+            return false;
+        }
+        const min = (0, vec_1.vec2)(Infinity, Infinity);
+        const max = (0, vec_1.vec2)(-Infinity, -Infinity);
+        for (const node of nodes) {
+            min.x = Math.min(min.x, node.position.x);
+            min.y = Math.min(min.y, node.position.y);
+            max.x = Math.max(max.x, node.position.x + node.size.x);
+            max.y = Math.max(max.y, node.position.y + node.size.y);
+        }
+        const padding = Math.max(0, (_a = options.padding) !== null && _a !== void 0 ? _a : constants_1.GRID_SIZE);
+        const available = vec_1.vec2.sub(this.cssSize, padding * 2);
+        const bounds = vec_1.vec2.sub(max, min);
+        const zoom = available.x > 0 && available.y > 0
+            ? Math.min(available.x / Math.max(1, bounds.x), available.y / Math.max(1, bounds.y))
+            : undefined;
+        this.setCameraTarget(vec_1.vec2.add(min, vec_1.vec2.div(bounds, 2)), zoom, (_b = options.immediate) !== null && _b !== void 0 ? _b : false);
+        return true;
+    }
+    getSelectedNodeId() {
+        return this.selectedNodeId;
+    }
+    selectNode(nodeId) {
+        if (nodeId !== null && !this.graph.nodes.some(n => n.id === nodeId)) {
+            return false;
+        }
+        this.selectedNodeId = nodeId;
+        for (const node of this.graph.nodes) {
+            const state = this.ensureNodeState(node);
+            state.selected = node.id === nodeId;
+        }
+        if (nodeId !== null) {
+            const index = this.graph.nodes.findIndex(node => node.id === nodeId);
+            if (index !== -1) {
+                const node = this.graph.nodes[index];
+                this.graph.nodes.splice(index, 1);
+                this.graph.nodes.push(node);
+            }
+        }
+        this.eventBus.emit('nodeSelected', { nodeId });
+        return true;
+    }
+    cancelInteraction() {
+        this.cancelActiveInteractions();
+    }
+    getNode(nodeId) {
+        const node = this.graph.nodes.find(n => n.id === nodeId);
+        return node ? this.cloneNode(node) : null;
+    }
+    getEdge(a, b) {
+        const edge = this.findEdge(a, b);
+        return edge ? this.cloneEdge(edge) : null;
+    }
+    getEdgesForNode(nodeId, direction = enums_1.TraversalDirection.Both) {
+        return this.graph.edges
+            .filter(edge => (direction !== enums_1.TraversalDirection.In && edge.a.nodeId === nodeId) ||
+            (direction !== enums_1.TraversalDirection.Out && edge.b.nodeId === nodeId))
+            .map(edge => this.cloneEdge(edge));
+    }
+    getEdgesForPort(portRef) {
+        return this.graph.edges
+            .filter(edge => this.portRefEq(edge.a, portRef) || this.portRefEq(edge.b, portRef))
+            .map(edge => this.cloneEdge(edge));
+    }
+    moveNode(nodeId, position, options = {}) {
+        const node = this.graph.nodes.find(n => n.id === nodeId);
+        if (!node) {
+            return false;
+        }
+        const from = (0, vec_1.vec2)(node.position);
+        node.position = (0, vec_1.vec2)(position);
+        if (options.immediate) {
+            this.ensureNodeState(node).actualPosition = (0, vec_1.vec2)(position);
+        }
+        if (from.x !== node.position.x || from.y !== node.position.y) {
+            this.eventBus.emit('nodeMoved', {
+                nodeId,
+                from,
+                to: (0, vec_1.vec2)(node.position),
+            });
+        }
+        return true;
+    }
+    resizeNode(nodeId, size, options = {}) {
+        const node = this.graph.nodes.find(n => n.id === nodeId);
+        if (!node) {
+            return false;
+        }
+        const from = (0, vec_1.vec2)(node.size);
+        node.size = (0, utils_1.clampVec)(size, (0, vec_1.vec2)(constants_1.NODE_MIN_SIZE), (0, vec_1.vec2)(constants_1.NODE_MAX_SIZE));
+        if (options.immediate) {
+            this.ensureNodeState(node).actualSize = (0, vec_1.vec2)(node.size);
+        }
+        if (from.x !== node.size.x || from.y !== node.size.y) {
+            this.eventBus.emit('nodeResized', {
+                nodeId,
+                from,
+                to: (0, vec_1.vec2)(node.size),
+            });
+        }
+        return true;
+    }
+    updateNode(nodeId, patch) {
+        const node = this.graph.nodes.find(n => n.id === nodeId);
+        if (!node) {
+            return false;
+        }
+        if ('label' in patch) {
+            node.label = patch.label;
+        }
+        if ('theme' in patch) {
+            node.theme = patch.theme;
+        }
+        if ('resizable' in patch) {
+            node.resizable = patch.resizable;
+        }
+        if ('deletable' in patch) {
+            node.deletable = patch.deletable;
+        }
+        this.eventBus.emit('nodeUpdated', {
+            nodeId,
+            node: this.cloneNode(node),
+        });
+        return true;
+    }
+    setEdgeTheme(a, b, theme) {
+        const edge = this.findEdge(a, b);
+        if (!edge) {
+            return false;
+        }
+        edge.theme = theme;
+        this.eventBus.emit('edgeUpdated', {
+            edge: this.cloneEdge(edge),
+        });
+        return true;
+    }
     getGraph() {
         return this.serialize();
     }
@@ -403,6 +592,10 @@ class GraphBuilder {
         this.draggingNodeId = null;
         this.resizingNodeId = null;
         this.creatingEdge = null;
+        if (this.selectedNodeId !== null) {
+            this.selectedNodeId = null;
+            this.eventBus.emit('nodeSelected', { nodeId: null });
+        }
         this.eventBus.emit('graphLoaded', {
             graph: this.serialize(),
         });
@@ -415,7 +608,9 @@ class GraphBuilder {
         if (document.layout) {
             this.camera.positionImmediate = (0, vec_1.vec2)(document.layout.cameraPosition);
             this.camera.scale = document.layout.cameraScale;
-            this.selectNode(document.layout.selectedNodeId);
+            if (document.layout.selectedNodeId !== null) {
+                this.selectNode(document.layout.selectedNodeId);
+            }
         }
     }
     loadFromDomain(domain, options = {}) {
@@ -834,9 +1029,15 @@ class GraphBuilder {
         return this.arrangeForceDirected(options);
     }
     draw() {
+        this.context.setTransform(1, 0, 0, 1, 0, 0);
         this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
         this.context.save();
         this.camera.setTransforms(this.context);
+        if (this.pixelRatio !== 1) {
+            const m = this.context.getTransform();
+            const r = this.pixelRatio;
+            this.context.setTransform(m.a * r, m.b * r, m.c * r, m.d * r, m.e * r, m.f * r);
+        }
         if (this.options.showGrid) {
             this.drawGrid();
         }
@@ -855,7 +1056,12 @@ class GraphBuilder {
         this.context.restore();
     }
     update(dt) {
-        GraphBuilder.screen = (0, vec_1.vec2)(this.canvas.width, this.canvas.height);
+        if (this.canvas.clientWidth !== this.cssSize.x ||
+            this.canvas.clientHeight !== this.cssSize.y ||
+            this.resolvePixelRatio() !== this.pixelRatio) {
+            this.resize();
+        }
+        GraphBuilder.screen = (0, vec_1.vec2)(this.cssSize);
         const interactionsEnabled = this.isInteractionEnabled();
         if (interactionsEnabled &&
             input_manager_1.default.keyDown('Space') &&
@@ -868,7 +1074,7 @@ class GraphBuilder {
             this.resetTool();
         }
         this.updateCamera(dt, interactionsEnabled);
-        this.camera.update(GraphBuilder.screen);
+        this.camera.update(this.cssSize);
         const mouse = this.camera.screenToWorld(input_manager_1.default.mousePosition);
         if (interactionsEnabled) {
             this.updatePortStates(mouse);
@@ -927,10 +1133,10 @@ class GraphBuilder {
             this.camera.positionImmediate = vec_1.vec2.add(this.camera.position, vec_1.vec2.rotf(pan, 0));
         }
         if (input_manager_1.default.mouseWheelUp()) {
-            this.camera.scale -= constants_1.CAMERA_ZOOM_STEP;
+            this.camera.scale += constants_1.CAMERA_ZOOM_STEP;
         }
         if (input_manager_1.default.mouseWheelDown()) {
-            this.camera.scale += constants_1.CAMERA_ZOOM_STEP;
+            this.camera.scale -= constants_1.CAMERA_ZOOM_STEP;
         }
     }
     updatePortStates(mouse) {
@@ -1101,7 +1307,7 @@ class GraphBuilder {
         return false;
     }
     handleInteractions(mouse) {
-        var _a;
+        var _a, _b;
         const hoveredNode = this.hoveredNodeId
             ? ((_a = this.graph.nodes.find(node => node.id === this.hoveredNodeId)) !== null && _a !== void 0 ? _a : null)
             : null;
@@ -1125,6 +1331,18 @@ class GraphBuilder {
             this.removeNode(hoveredNode.id);
             return;
         }
+        if (this.tool === enums_1.ToolMode.Select &&
+            this.hoveredEdgeId &&
+            !hoveredNode &&
+            !hoveredPort &&
+            input_manager_1.default.mousePressed() &&
+            input_manager_1.default.keyDown('ControlLeft')) {
+            const hoveredEdge = this.findEdgeByKey(this.hoveredEdgeId);
+            if (hoveredEdge) {
+                this.removeEdge(hoveredEdge.a, hoveredEdge.b);
+            }
+            return;
+        }
         if (hoveredNode &&
             (hoveredNodeState === null || hoveredNodeState === void 0 ? void 0 : hoveredNodeState.deleteHovered) &&
             input_manager_1.default.mousePressed()) {
@@ -1142,15 +1360,18 @@ class GraphBuilder {
         if (this.options.capabilities.createEdges &&
             hoveredPort &&
             input_manager_1.default.mousePressed()) {
-            const incoming = this.findIncomingEdgeForPort({
-                nodeId: hoveredPort.nodeId,
-                portId: hoveredPort.portId,
-            });
-            if (hoveredPort.type === enums_1.PortType.Input && incoming) {
-                this.removeEdge(incoming.a, incoming.b);
-                const source = this.resolvePortEndpoint(incoming.a);
-                if (source) {
-                    this.startCreatingEdge(source);
+            const port = (_b = this.resolveNodeAndPort(hoveredPort)) === null || _b === void 0 ? void 0 : _b.port;
+            const incoming = this.findIncomingEdgesForPort(hoveredPort);
+            if (hoveredPort.type === enums_1.PortType.Input &&
+                incoming.length > 0 &&
+                port &&
+                !this.allowsMultipleIncomingEdges(port)) {
+                const detached = incoming[0];
+                if (this.removeEdge(detached.a, detached.b)) {
+                    const source = this.resolvePortEndpoint(detached.a);
+                    if (source) {
+                        this.startCreatingEdge(source);
+                    }
                 }
             }
             else {
@@ -1243,6 +1464,25 @@ class GraphBuilder {
     handleKeyboardShortcuts() {
         if (input_manager_1.default.keyPressed('Delete') && this.selectedNodeId) {
             this.removeNode(this.selectedNodeId);
+        }
+    }
+    resolvePixelRatio() {
+        var _a;
+        const ratio = (_a = this.options.pixelRatio) !== null && _a !== void 0 ? _a : window.devicePixelRatio;
+        return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    }
+    setCameraTarget(position, zoom, immediate) {
+        if (immediate) {
+            this.camera.positionImmediate = (0, vec_1.vec2)(position);
+            if (zoom !== undefined) {
+                this.camera.scaleImmediate = zoom;
+            }
+        }
+        else {
+            this.camera.position = (0, vec_1.vec2)(position);
+            if (zoom !== undefined) {
+                this.camera.scale = zoom;
+            }
         }
     }
     isInteractionEnabled() {
@@ -1362,11 +1602,12 @@ class GraphBuilder {
                 reason: 'Invalid edge endpoints',
             };
         }
-        const incoming = this.findIncomingEdgeForPort(normalized.b);
-        if (incoming) {
+        const from = this.resolveNodeAndPort(normalized.a);
+        const to = this.resolveNodeAndPort(normalized.b);
+        if (!from || !to) {
             return {
                 allowed: false,
-                reason: 'Input port already has an incoming edge',
+                reason: 'Could not resolve edge endpoints',
             };
         }
         if (this.edgeExists(normalized.a, normalized.b)) {
@@ -1375,16 +1616,15 @@ class GraphBuilder {
                 reason: 'Edge already exists',
             };
         }
-        if (!this.options.canConnectPorts) {
-            return { allowed: true };
-        }
-        const from = this.resolveNodeAndPort(normalized.a);
-        const to = this.resolveNodeAndPort(normalized.b);
-        if (!from || !to) {
+        if (!this.allowsMultipleIncomingEdges(to.port) &&
+            this.findIncomingEdgesForPort(normalized.b).length > 0) {
             return {
                 allowed: false,
-                reason: 'Could not resolve edge endpoints',
+                reason: 'Input port already has an incoming edge',
             };
+        }
+        if (!this.options.canConnectPorts) {
+            return { allowed: true };
         }
         return this.options.canConnectPorts({
             fromNode: from.node,
@@ -1429,7 +1669,7 @@ class GraphBuilder {
         if (!this.gridViewPort) {
             return;
         }
-        const screen = (0, vec_1.vec2)(this.canvas.width, this.canvas.height);
+        const screen = (0, vec_1.vec2)(this.cssSize);
         this.context.save();
         this.context.lineWidth = theme.gridDotLineWidth;
         this.context.strokeStyle = theme.gridDotColor;
@@ -1464,6 +1704,7 @@ class GraphBuilder {
             origin,
             canvas: null,
             renderRevision: -1,
+            pixelRatio: 1,
             draw: context => {
                 this.drawGridChunk(context, chunk);
             },
@@ -1509,26 +1750,28 @@ class GraphBuilder {
     drawGridChunkCached(context, chunk) {
         const chunkCanvasSize = this.gridChunkWorldSize() + GRID_CHUNK_PADDING * 2;
         if (!chunk.canvas ||
-            chunk.canvas.width !== chunkCanvasSize ||
-            chunk.canvas.height !== chunkCanvasSize ||
+            chunk.pixelRatio !== this.pixelRatio ||
+            chunk.canvas.width !== Math.ceil(chunkCanvasSize * this.pixelRatio) ||
             chunk.renderRevision !== this.gridRenderRevision) {
             this.renderGridChunkToCanvas(chunk, chunkCanvasSize);
         }
         if (!chunk.canvas) {
             return;
         }
-        context.drawImage(chunk.canvas, chunk.origin.x - GRID_CHUNK_PADDING, chunk.origin.y - GRID_CHUNK_PADDING);
+        context.drawImage(chunk.canvas, chunk.origin.x - GRID_CHUNK_PADDING, chunk.origin.y - GRID_CHUNK_PADDING, chunkCanvasSize, chunkCanvasSize);
     }
     renderGridChunkToCanvas(chunk, chunkCanvasSize) {
         var _a;
+        const pixelRatio = this.pixelRatio;
         const canvas = (_a = chunk.canvas) !== null && _a !== void 0 ? _a : document.createElement('canvas');
-        canvas.width = chunkCanvasSize;
-        canvas.height = chunkCanvasSize;
+        canvas.width = Math.ceil(chunkCanvasSize * pixelRatio);
+        canvas.height = Math.ceil(chunkCanvasSize * pixelRatio);
         const context = canvas.getContext('2d');
         if (!context) {
             return;
         }
         context.clearRect(0, 0, canvas.width, canvas.height);
+        context.scale(pixelRatio, pixelRatio);
         context.lineWidth = this.options.theme.gridDotLineWidth;
         context.strokeStyle = this.options.theme.gridDotColor;
         const gridSize = this.options.gridSize;
@@ -1539,6 +1782,7 @@ class GraphBuilder {
         }
         chunk.canvas = canvas;
         chunk.renderRevision = this.gridRenderRevision;
+        chunk.pixelRatio = pixelRatio;
     }
     gridChunkWorldSize() {
         return this.options.gridSize * GRID_CHUNK_CELLS;
@@ -2486,25 +2730,12 @@ class GraphBuilder {
             ...options,
         });
     }
-    selectNode(nodeId) {
-        this.selectedNodeId = nodeId;
-        for (const node of this.graph.nodes) {
-            const state = this.ensureNodeState(node);
-            state.selected = node.id === nodeId;
-        }
-        if (nodeId !== null) {
-            const index = this.graph.nodes.findIndex(node => node.id === nodeId);
-            if (index !== -1) {
-                const node = this.graph.nodes[index];
-                this.graph.nodes.splice(index, 1);
-                this.graph.nodes.push(node);
-            }
-        }
-        this.eventBus.emit('nodeSelected', { nodeId });
+    findIncomingEdgesForPort(portRef) {
+        return this.graph.edges.filter(edge => this.portRefEq(edge.b, portRef));
     }
-    findIncomingEdgeForPort(portRef) {
+    allowsMultipleIncomingEdges(port) {
         var _a;
-        return ((_a = this.graph.edges.find(edge => this.portRefEq(edge.b, portRef))) !== null && _a !== void 0 ? _a : null);
+        return ((_a = port.allowMultipleIncomingEdges) !== null && _a !== void 0 ? _a : this.options.allowMultipleIncomingEdges);
     }
     findEdge(a, b) {
         var _a;
@@ -2662,6 +2893,21 @@ class GraphBuilder {
             })),
         };
     }
+    cloneNode(node) {
+        return {
+            ...node,
+            position: (0, vec_1.vec2)(node.position),
+            size: (0, vec_1.vec2)(node.size),
+            ports: node.ports.map(port => ({ ...port })),
+        };
+    }
+    cloneEdge(edge) {
+        return {
+            ...edge,
+            a: { ...edge.a },
+            b: { ...edge.b },
+        };
+    }
     portRefEq(a, b) {
         return a.nodeId === b.nodeId && a.portId === b.portId;
     }
@@ -2691,5 +2937,5 @@ class GraphBuilder {
 }
 exports.default = GraphBuilder;
 GraphBuilder.screen = (0, vec_1.vec2)();
-GraphBuilder.inputInitialised = false;
+GraphBuilder.inputOwner = null;
 //# sourceMappingURL=GraphBuilder.js.map

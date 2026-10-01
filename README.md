@@ -129,6 +129,13 @@ const builder = new GraphBuilder(canvas, {
   // Allow connections from an output to an input on the same node (default: false)
   allowSelfConnection: false,
 
+  // Allow input ports to accept more than one incoming edge (default: false)
+  // Can be overridden per port (see Multiple incoming edges)
+  allowMultipleIncomingEdges: false,
+
+  // Ratio of canvas pixels to CSS pixels (default: follows window.devicePixelRatio)
+  pixelRatio: undefined,
+
   // Validate a port connection before it is finalised (see Port connection validation)
   canConnectPorts: ({ fromNode, fromPort, toNode, toPort, edge }) => ({
     allowed: true,
@@ -171,6 +178,8 @@ builder.resetTool(); // returns to the tool that was active before
 
 The camera can also be panned by holding `Space` (which temporarily switches to `Pan` mode and restores the previous tool on release), using `W/A/S/D` or the arrow keys, and zoomed with the scroll wheel.
 
+Keyboard and scroll-wheel input only applies while the canvas has focus (it's focused automatically when clicked). The scroll wheel only zooms when used over the canvas, and while the canvas is focused it doesn't also scroll the page.
+
 ---
 
 ### Camera controls
@@ -195,6 +204,25 @@ builder.zoomCamera(-0.1); // zoom out
 ```
 
 `setCameraZoom()` and `zoomCamera()` require finite numbers. Zoom still respects your configured camera limits (`minScale` / `maxScale`).
+
+Move the camera to show particular nodes:
+
+```ts
+// Centre the camera on a node (eased unless immediate: true)
+builder.focusNode('node-1');
+builder.focusNode('node-1', { select: true, zoom: 1.5, immediate: true });
+
+// Fit all nodes (or a subset) inside the canvas
+builder.zoomToFit();
+builder.zoomToFit({ nodeIds: ['node-1', 'node-2'], padding: 64 });
+```
+
+Convert between world space and canvas coordinates (CSS pixels relative to the canvas's top-left corner), e.g. for positioning HTML overlays:
+
+```ts
+const screenPosition = builder.worldToScreen(node.position);
+const worldPosition = builder.screenToWorld(vec2(event.offsetX, event.offsetY));
+```
 
 ---
 
@@ -231,6 +259,7 @@ type Port<TPortData = unknown> = {
   layout?: PortLayout;             // control position along the side (see below)
   theme?: Partial<PortTheme>;      // per-port visual overrides (see Per-element theming)
   edgeTheme?: Partial<EdgeTheme>;  // theme applied to edges originating from this port
+  allowMultipleIncomingEdges?: boolean; // overrides the builder option for this input port
   data?: TPortData;
 };
 ```
@@ -324,6 +353,54 @@ const removed = builder.removeNode('node-1');
 
 Removing a node also removes all edges connected to it. The `deleteNodes` capability must be enabled (it is by default).
 
+#### Selecting nodes
+
+```ts
+builder.selectNode('node-1'); // select a node and bring it to the front
+builder.selectNode(null);     // clear the selection
+
+const selectedId = builder.getSelectedNodeId(); // string | null
+```
+
+`selectNode()` returns `false` if the node doesn't exist, and emits `nodeSelected` otherwise. Loading a graph clears the selection.
+
+#### Moving, resizing and updating nodes
+
+```ts
+// Move or resize a node (animated, unless immediate: true)
+builder.moveNode('node-1', vec2(300, 200));
+builder.resizeNode('node-1', vec2(240, 160), { immediate: true });
+
+// Change a node's label, theme, or resizable/deletable flags
+// Only the properties you pass are changed; pass undefined to clear one
+builder.updateNode('node-1', {
+  label: 'Renamed',
+  theme: { nodeFillColor: '#ff000033' },
+});
+```
+
+These return `false` if the node doesn't exist. `moveNode()` and `resizeNode()` emit `nodeMoved` / `nodeResized`, and `updateNode()` emits `nodeUpdated`. Like `arrangeGraph()`, they aren't restricted by the `moveNodes` / `resizeNodes` capabilities, which only apply to user interaction. `resizeNode()` clamps to the same limits as interactive resizing.
+
+#### Querying nodes and edges
+
+```ts
+const node = builder.getNode('node-1'); // a copy of the node, or null
+
+// Find the edge between two ports (in either order), or null
+const edge = builder.getEdge(
+  { nodeId: 'node-1', portId: 'out' },
+  { nodeId: 'node-2', portId: 'in' }
+);
+
+// Edges connected to a node: TraversalDirection.Both (default), .In or .Out
+const incoming = builder.getEdgesForNode('node-2', TraversalDirection.In);
+
+// Edges connected to a specific port
+const portEdges = builder.getEdgesForPort({ nodeId: 'node-2', portId: 'in' });
+```
+
+All of these return copies, so changing them won't affect the graph.
+
 #### Updating node and port data
 
 You can replace data directly with `set*Data()` or derive new data from the current value using `update*Data()`.
@@ -375,6 +452,37 @@ type Edge<TEdgeData = unknown> = {
 
 Set the tool to `CreateEdge`, then drag from an output port to an input port. By default, self-connections (an output connected to an input on the same node) are rejected; set `allowSelfConnection: true` to enable them. The `canConnectPorts` option (see below) is called before the edge is finalised.
 
+Dragging from an input port that already has an edge detaches that edge so it can be connected somewhere else, or dropped on empty space to remove it. `Ctrl`+click on an edge removes it.
+
+#### Multiple incoming edges
+
+By default an input port accepts a single incoming edge. To allow more, enable `allowMultipleIncomingEdges` for every input port, or set it on individual ports (the port setting takes priority):
+
+```ts
+const builder = new GraphBuilder(canvas, {
+  allowMultipleIncomingEdges: false, // the default for all input ports...
+});
+
+// ...overridden for this port
+builder.addNode({
+  id: 'screenshot',
+  position: { x: 0, y: 0 },
+  size: { x: 200, y: 120 },
+  ports: [
+    {
+      id: 'in',
+      type: PortType.Input,
+      side: PortSide.Left,
+      allowMultipleIncomingEdges: true,
+    },
+  ],
+});
+```
+
+Input ports that accept multiple edges behave like output ports: dragging from them always starts a new edge rather than detaching an existing one. To remove a single edge, `Ctrl`+click it or call `removeEdge()`. Duplicate edges between the same two ports are still rejected, and `canConnectPorts` can enforce other limits.
+
+Traversal, topological sorting and layouts all support multiple incoming edges. `load()` doesn't validate edges, so saved graphs with multiple incoming edges load whatever this option is set to.
+
 #### Creating edges programmatically
 
 ```ts
@@ -395,6 +503,19 @@ const removed = builder.removeEdge(
   { nodeId: 'node-2', portId: 'in'  }
 );
 ```
+
+#### Changing an edge's theme
+
+```ts
+// Replace the edge's theme overrides (pass undefined to clear them)
+builder.setEdgeTheme(
+  { nodeId: 'node-1', portId: 'out' },
+  { nodeId: 'node-2', portId: 'in' },
+  { edgeColor: '#ff6677' }
+);
+```
+
+Returns `false` if the edge doesn't exist, and emits `edgeUpdated` otherwise.
 
 #### Updating edge data
 
@@ -518,7 +639,7 @@ The hydrated node includes:
 
 - `adjacentNodes`: unique nodes connected by an incoming or outgoing edge
 - `adjacentEdges`: connected edges where each edge has `otherNode`
-- `ports[]`: each port includes `connectedEdge` (first match or `null`) and `connectedEdges` (all matches), and each connected edge has `otherNode`
+- `ports[]`: each port includes `connectedEdges` (all connected edges) and `connectedEdge` (the first one or `null`; deprecated, because output ports, and input ports that allow multiple incoming edges, can have several), and each connected edge has `otherNode`
 
 Return a `VisitorControl` object to steer traversal:
 
@@ -528,7 +649,7 @@ builder.traverseBFS('node-1', (node, depth) => {
 
   // Per-port connection access
   const outPort = node.ports.find(port => port.id === 'out');
-  const next = outPort?.connectedEdge?.otherNode;
+  const next = outPort?.connectedEdges[0]?.otherNode;
   if (next) {
     console.log('Primary downstream node:', next.id);
   }
@@ -902,6 +1023,7 @@ builder.on('edgeRemoving', ({ edge }) => {
 | `nodeMoved` | `{ nodeId, from, to }` | No |
 | `nodeResized` | `{ nodeId, from, to }` | No |
 | `nodeDataUpdated` | `{ nodeId, from, to, node }` | No |
+| `nodeUpdated` | `{ nodeId, node }` | No |
 | `nodeSelected` | `{ nodeId }` | No |
 | `portDataUpdated` | `{ nodeId, portId, from, to, node, port }` | No |
 | `edgeCreating` | `{ edge }` | Yes |
@@ -909,6 +1031,7 @@ builder.on('edgeRemoving', ({ edge }) => {
 | `edgeRemoving` | `{ edge }` | Yes |
 | `edgeRemoved` | `{ edge }` | No |
 | `edgeDataUpdated` | `{ from, to, edge }` | No |
+| `edgeUpdated` | `{ edge }` | No |
 | `edgeConnectionRejected` | `{ from, to, reason }` | No |
 | `graphLoaded` | `{ graph }` | No |
 | `graphCleared` | `{}` | No |
@@ -1192,9 +1315,16 @@ builder.start();
 builder.stop();
 
 // Notify the builder that the canvas has been resized
-// (called automatically on window resize)
+// (called automatically when the canvas size or devicePixelRatio changes)
 builder.resize();
+
+// Cancel any in-progress drag, resize, pan or edge creation
+builder.cancelInteraction();
 
 // Clear the graph and stop the loop, release internal state
 builder.dispose();
 ```
+
+The canvas is rendered at `window.devicePixelRatio` so it stays sharp on high-DPI displays. Set the `pixelRatio` option to use a fixed ratio instead.
+
+Mouse and keyboard input is handled by `@basementuniverse/input-manager`, which can only track one element per page. The first builder created takes ownership of it, and releases it in `dispose()`, so you can dispose a builder and create a new one on a different canvas. Running more than one builder at the same time isn't supported: builders created while another is still active will receive input from the first builder's canvas.

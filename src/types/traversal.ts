@@ -20,6 +20,13 @@ export type TraversalPort<
   TEdgeData = unknown,
   TPortData = unknown,
 > = Port<TPortData> & {
+  /**
+   * The first edge connected to this port, or null if there are none.
+   *
+   * @deprecated Ports can have more than one connected edge (output ports
+   * always can, and input ports can when `allowMultipleIncomingEdges` is
+   * enabled), so this is ambiguous; use `connectedEdges` instead.
+   */
   connectedEdge: TraversalConnectedEdge<TNodeData, TEdgeData, TPortData> | null;
   connectedEdges: TraversalConnectedEdge<TNodeData, TEdgeData, TPortData>[];
 };

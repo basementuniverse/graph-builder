@@ -28,6 +28,8 @@ export type GraphBuilderOptions<TNodeData = unknown, TEdgeData = unknown, TPortD
     callbacks?: GraphBuilderCallbacks;
     capabilities?: GraphBuilderCapabilities;
     allowSelfConnection?: boolean;
+    allowMultipleIncomingEdges?: boolean;
+    pixelRatio?: number;
     canConnectPorts?: (params: {
         fromNode: Node<TNodeData, TPortData>;
         fromPort: Port<TPortData>;
@@ -49,6 +51,8 @@ export type RequiredGraphBuilderOptions<TNodeData, TEdgeData, TPortData> = {
     showGrid: boolean;
     autoStart: boolean;
     allowSelfConnection: boolean;
+    allowMultipleIncomingEdges: boolean;
+    pixelRatio?: number;
     canConnectPorts?: GraphBuilderOptions<TNodeData, TEdgeData, TPortData>['canConnectPorts'];
     resolveEdgeTheme?: GraphBuilderOptions<TNodeData, TEdgeData, TPortData>['resolveEdgeTheme'];
     camera: Partial<CameraOptions>;

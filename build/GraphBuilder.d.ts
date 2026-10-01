@@ -4,8 +4,10 @@ import { layoutForceDirected, layoutLayered } from './layout';
 import type { Edge, EdgeTheme, Graph, GraphBuilderCapabilities, GraphBuilderEffectsController, GraphBuilderEventHandler, GraphBuilderEventMap, GraphBuilderOptions, GraphBuilderTheme, GraphDocument, GraphDomain, LoadFromDomainOptions, Node, NodeTemplate, Port, PortRef, TraversalNode, VisitorControl } from './types';
 export default class GraphBuilder<TNodeData = unknown, TEdgeData = unknown, TPortData = unknown> {
     static screen: vec2;
-    private static inputInitialised;
+    private static inputOwner;
     private canvas;
+    private pixelRatio;
+    private cssSize;
     private context;
     private frameTimer;
     private camera;
@@ -40,6 +42,7 @@ export default class GraphBuilder<TNodeData = unknown, TEdgeData = unknown, TPor
     private readonly handleCanvasFocus;
     private readonly handleCanvasBlur;
     private readonly handleCanvasPointerDown;
+    private readonly handleCanvasWheel;
     private readonly handleWindowPointerUp;
     private readonly handleWindowPointerCancel;
     private readonly handleWindowBlur;
@@ -67,6 +70,33 @@ export default class GraphBuilder<TNodeData = unknown, TEdgeData = unknown, TPor
     getCameraZoom(): number;
     setCameraZoom(zoom: number): void;
     zoomCamera(delta: number): void;
+    screenToWorld(position: vec2): vec2;
+    worldToScreen(position: vec2): vec2;
+    focusNode(nodeId: string, options?: {
+        select?: boolean;
+        zoom?: number;
+        immediate?: boolean;
+    }): boolean;
+    zoomToFit(options?: {
+        nodeIds?: string[];
+        padding?: number;
+        immediate?: boolean;
+    }): boolean;
+    getSelectedNodeId(): string | null;
+    selectNode(nodeId: string | null): boolean;
+    cancelInteraction(): void;
+    getNode(nodeId: string): Node<TNodeData, TPortData> | null;
+    getEdge(a: PortRef, b: PortRef): Edge<TEdgeData> | null;
+    getEdgesForNode(nodeId: string, direction?: TraversalDirection): Edge<TEdgeData>[];
+    getEdgesForPort(portRef: PortRef): Edge<TEdgeData>[];
+    moveNode(nodeId: string, position: vec2, options?: {
+        immediate?: boolean;
+    }): boolean;
+    resizeNode(nodeId: string, size: vec2, options?: {
+        immediate?: boolean;
+    }): boolean;
+    updateNode(nodeId: string, patch: Partial<Pick<Node<TNodeData, TPortData>, 'label' | 'theme' | 'resizable' | 'deletable'>>): boolean;
+    setEdgeTheme(a: PortRef, b: PortRef, theme: Partial<EdgeTheme> | undefined): boolean;
     getGraph(): Graph<TNodeData, TEdgeData, TPortData>;
     serialize(): Graph<TNodeData, TEdgeData, TPortData>;
     serializeFull(): GraphDocument<TNodeData, TEdgeData, TPortData>;
@@ -110,6 +140,8 @@ export default class GraphBuilder<TNodeData = unknown, TEdgeData = unknown, TPor
     private edgeHitTest;
     private handleInteractions;
     private handleKeyboardShortcuts;
+    private resolvePixelRatio;
+    private setCameraTarget;
     private isInteractionEnabled;
     private focusCanvas;
     private syncCanvasFocusState;
@@ -168,8 +200,8 @@ export default class GraphBuilder<TNodeData = unknown, TEdgeData = unknown, TPor
     private portRefFromKey;
     private lerp;
     private createUnitAnimation;
-    private selectNode;
-    private findIncomingEdgeForPort;
+    private findIncomingEdgesForPort;
+    private allowsMultipleIncomingEdges;
     private findEdge;
     private edgeExists;
     private normalizeEdgeEndpoints;
@@ -182,6 +214,8 @@ export default class GraphBuilder<TNodeData = unknown, TEdgeData = unknown, TPor
     private ensureEdgeState;
     private ensurePortState;
     private cloneGraph;
+    private cloneNode;
+    private cloneEdge;
     private portRefEq;
     private edgeKey;
     private portKey;
