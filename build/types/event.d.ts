@@ -40,6 +40,7 @@ export type GraphBuilderEventMap<TNodeData = unknown, TEdgeData = unknown, TPort
     };
     nodeSelected: {
         nodeId: string | null;
+        nodeIds: string[];
     };
     portDataUpdated: {
         nodeId: string;

@@ -53,6 +53,17 @@ export type GraphBuilderOptions<
   allowMultipleIncomingEdges?: boolean;
 
   /**
+   * Allow more than one node to be selected at a time.
+   *
+   * When enabled, `Shift`+click toggles a node in the selection, dragging any
+   * selected node moves the whole selection, `Delete` removes every selected
+   * node, and dragging on empty space draws a selection box.
+   *
+   * Defaults to false.
+   */
+  multiSelect?: boolean;
+
+  /**
    * Ratio of canvas backing-store pixels to CSS pixels.
    *
    * Leave undefined to follow `window.devicePixelRatio` (including changes,
@@ -82,6 +93,7 @@ export type RequiredGraphBuilderOptions<TNodeData, TEdgeData, TPortData> = {
   autoStart: boolean;
   allowSelfConnection: boolean;
   allowMultipleIncomingEdges: boolean;
+  multiSelect: boolean;
   pixelRatio?: number;
   canConnectPorts?: GraphBuilderOptions<
     TNodeData,
@@ -264,6 +276,37 @@ export type EdgePreviewDrawContext = {
   toDirection: vec2;
 };
 
+/**
+ * Draw context passed to the `drawSelectionBox` callback while the user is
+ * dragging a selection box (only when multi-select is enabled).
+ */
+export type SelectionBoxDrawContext = {
+  /**
+   * World-space top-left corner of the box.
+   */
+  position: vec2;
+
+  /**
+   * Size of the box in world units.
+   */
+  size: vec2;
+
+  /**
+   * World-space point where the drag started.
+   */
+  start: vec2;
+
+  /**
+   * World-space point under the pointer.
+   */
+  end: vec2;
+
+  /**
+   * Ids of the nodes that the box currently overlaps.
+   */
+  nodeIds: string[];
+};
+
 export type EdgeDashEffectDrawContext = {
   edge: Edge;
   channel: GraphEffectChannel;
@@ -308,6 +351,7 @@ export type GraphBuilderRenderCallbackName =
   | 'drawPort'
   | 'drawEdge'
   | 'drawEdgePreview'
+  | 'drawSelectionBox'
   | 'drawEdgeDashEffect'
   | 'drawEdgeDotEffect'
   | 'drawPortPulseEffect';
@@ -395,6 +439,13 @@ export type GraphBuilderCallbacks = {
    * Replaces the default dashed/translucent preview curve.
    */
   drawEdgePreview?: GraphBuilderRenderCallback<EdgePreviewDrawContext>;
+
+  /**
+   * Called while the user is dragging a selection box (only when
+   * multi-select is enabled).
+   * Replaces the default translucent rectangle.
+   */
+  drawSelectionBox?: GraphBuilderRenderCallback<SelectionBoxDrawContext>;
 
   /**
    * Called for each active edge dash effect.

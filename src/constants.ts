@@ -125,6 +125,13 @@ export const DEFAULT_THEME: GraphBuilderTheme = {
   edgeDotColor: '#fde047',
   edgeDotRadius: 4,
   edgeDotOpacity: 1,
+
+  // Selection box
+  selectionBoxFillColor: '#fff1',
+  selectionBoxBorderColor: '#fff6',
+  selectionBoxBorderWidth: 1,
+  selectionBoxBorderRadius: 2,
+  selectionBoxBorderDash: [],
 };
 
 export const DEFAULT_EFFECTS: GraphBuilderEffectsOptions = {

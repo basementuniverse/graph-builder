@@ -18,6 +18,8 @@ npm install @basementuniverse/graph-builder
   - [Creating nodes interactively](#creating-nodes-interactively)
   - [Creating nodes programmatically](#creating-nodes-programmatically)
   - [Removing nodes](#removing-nodes)
+  - [Selecting nodes](#selecting-nodes)
+  - [Multi-select](#multi-select)
   - [Updating node and port data](#updating-node-and-port-data)
   - [Port positioning](#port-positioning)
 - [Edges](#edges)
@@ -133,6 +135,10 @@ const builder = new GraphBuilder(canvas, {
   // Can be overridden per port (see Multiple incoming edges)
   allowMultipleIncomingEdges: false,
 
+  // Allow more than one node to be selected at a time (default: false)
+  // See Multi-select
+  multiSelect: false,
+
   // Ratio of canvas pixels to CSS pixels (default: follows window.devicePixelRatio)
   pixelRatio: undefined,
 
@@ -176,7 +182,9 @@ builder.setTool(ToolMode.Pan, true);
 builder.resetTool(); // returns to the tool that was active before
 ```
 
-The camera can also be panned by holding `Space` (which temporarily switches to `Pan` mode and restores the previous tool on release), using `W/A/S/D` or the arrow keys, and zoomed with the scroll wheel.
+The camera can also be panned by holding `Space` or by dragging with the middle mouse button (both temporarily switch to `Pan` mode and restore the previous tool on release), using `W/A/S/D` or the arrow keys, and zoomed with the scroll wheel.
+
+Other interactions (selecting, dragging, resizing, creating nodes and edges) use the left mouse button (or touch).
 
 Keyboard and scroll-wheel input only applies while the canvas has focus (it's focused automatically when clicked). The scroll wheel only zooms when used over the canvas, and while the canvas is focused it doesn't also scroll the page.
 
@@ -362,7 +370,39 @@ builder.selectNode(null);     // clear the selection
 const selectedId = builder.getSelectedNodeId(); // string | null
 ```
 
-`selectNode()` returns `false` if the node doesn't exist, and emits `nodeSelected` otherwise. Loading a graph clears the selection.
+`selectNode()` returns `false` if the node doesn't exist, and emits `nodeSelected` otherwise. Loading a graph clears the selection. Pressing `Delete` while the canvas is focused removes the selected node (unless it has `deletable: false`).
+
+#### Multi-select
+
+Multi-select is opt-in. Enable it with the `multiSelect` option, or at runtime:
+
+```ts
+const builder = new GraphBuilder(canvas, { multiSelect: true });
+
+builder.setMultiSelect(false); // reduces the selection to the primary node
+```
+
+While multi-select is enabled:
+
+- Clicking a node selects just that node; `Shift`+click adds or removes a node from the selection
+- Dragging any selected node moves the whole selection (with `snapToGrid`, the dragged node snaps to the grid and the others keep their positions relative to it)
+- Clicking a selected node without dragging it reduces the selection to that node
+- Dragging on empty space draws a selection box which selects every node it overlaps; hold `Shift` to add to the existing selection instead of replacing it
+- `Delete` removes all selected nodes (except those with `deletable: false`)
+
+```ts
+builder.selectNodes(['node-1', 'node-2']); // the last id becomes the primary selection
+builder.selectNodes([]);                   // clear the selection
+
+const selectedIds = builder.getSelectedNodeIds(); // string[], primary selection last
+const primaryId = builder.getSelectedNodeId();    // string | null
+```
+
+`selectNodes()` returns `false` (without changing the selection) if any of the nodes don't exist. If multi-select is disabled, it only selects the last node. Selected nodes are brought to the front.
+
+The `nodeSelected` event's payload includes both `nodeId` (the primary selection) and `nodeIds` (every selected node). It's emitted each time the selection changes, including while a selection box is being dragged.
+
+The selection box can be styled with the `selectionBox*` theme properties (see Theming), or drawn entirely by a `drawSelectionBox` callback (see Custom rendering callbacks).
 
 #### Moving, resizing and updating nodes
 
@@ -579,7 +619,7 @@ builder.load(graph);
 
 #### `serializeFull` / `loadFromDocument`
 
-Includes everything in `serialize` **plus** the camera position/zoom and the currently selected node. Ideal for saving and restoring the full editor session:
+Includes everything in `serialize` **plus** the camera position/zoom and the current selection (`layout.selectedNodeId` is the primary selected node, `layout.selectedNodeIds` lists every selected node). Ideal for saving and restoring the full editor session:
 
 ```ts
 // Save
@@ -1024,7 +1064,7 @@ builder.on('edgeRemoving', ({ edge }) => {
 | `nodeResized` | `{ nodeId, from, to }` | No |
 | `nodeDataUpdated` | `{ nodeId, from, to, node }` | No |
 | `nodeUpdated` | `{ nodeId, node }` | No |
-| `nodeSelected` | `{ nodeId }` | No |
+| `nodeSelected` | `{ nodeId, nodeIds }` | No |
 | `portDataUpdated` | `{ nodeId, portId, from, to, node, port }` | No |
 | `edgeCreating` | `{ edge }` | Yes |
 | `edgeCreated` | `{ edge }` | No |
@@ -1128,6 +1168,13 @@ const builder = new GraphBuilder(canvas, {
     edgePreviewLineWidth: 3,
     edgePreviewOutlineColor: 'rgba(255,255,255,0.2)',
     edgePreviewOutlineLineWidth: 10,
+
+    // Selection box (drawn while box-selecting with multi-select enabled)
+    selectionBoxFillColor: 'rgba(255,255,255,0.07)',
+    selectionBoxBorderColor: 'rgba(255,255,255,0.4)',
+    selectionBoxBorderWidth: 1,
+    selectionBoxBorderRadius: 2,
+    selectionBoxBorderDash: [], // e.g. [6, 4] for a dashed border
   },
 });
 ```
@@ -1264,6 +1311,14 @@ const builder = new GraphBuilder(canvas, {
       context.stroke();
     },
 
+    // Custom selection box (only drawn when multi-select is enabled).
+    // nodeIds lists the nodes currently overlapped by the box.
+    drawSelectionBox(context, { position, size, nodeIds }) {
+      context.strokeStyle = nodeIds.length > 0 ? '#7dd3fc' : '#fff6';
+      context.lineWidth = 2;
+      context.strokeRect(position.x, position.y, size.x, size.y);
+    },
+
     // Replace default grid dot completely.
     // Call drawDefault() if you want to include the built-in plus marker.
     drawGridDot(context, { position, gridSize }, drawDefault) {
@@ -1274,7 +1329,7 @@ const builder = new GraphBuilder(canvas, {
 });
 ```
 
-Available callbacks: `drawGridDot`, `drawNodeFrame`, `drawNodeContent`, `drawDeleteButton`, `drawResizeHandle`, `drawPort`, `drawEdge`, `drawEdgePreview`.
+Available callbacks: `drawGridDot`, `drawNodeFrame`, `drawNodeContent`, `drawDeleteButton`, `drawResizeHandle`, `drawPort`, `drawEdge`, `drawEdgePreview`, `drawSelectionBox`.
 
 Animation effect callbacks are also available: `drawEdgeDashEffect`, `drawEdgeDotEffect`, `drawPortPulseEffect`.
 

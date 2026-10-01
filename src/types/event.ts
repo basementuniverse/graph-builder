@@ -44,7 +44,17 @@ export type GraphBuilderEventMap<
     node: Node<TNodeData, TPortData>;
   };
   nodeSelected: {
+    /**
+     * The primary (most recently selected) node, or null if the selection is
+     * empty
+     */
     nodeId: string | null;
+
+    /**
+     * All selected nodes; only ever contains more than one node when
+     * multi-select is enabled
+     */
+    nodeIds: string[];
   };
   portDataUpdated: {
     nodeId: string;

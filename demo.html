@@ -122,6 +122,10 @@
         <input type="checkbox" id="snap-to-grid" />
         Snap to Grid
       </label>
+      <label for="multi-select">
+        <input type="checkbox" id="multi-select" />
+        Multi-select
+      </label>
     </div>
 
     <div class="info">
@@ -130,10 +134,12 @@
       </div>
       <div style="margin-top: 8px">
         <strong>Controls:</strong>
-        <div>• Space + Drag: Pan camera</div>
+        <div>• Space + Drag / Middle-drag: Pan camera</div>
         <div>• Scroll: Zoom</div>
         <div>• Click port: Create edge</div>
         <div>• Ctrl+Click: Delete node</div>
+        <div>• Delete: Delete selected node(s)</div>
+        <div>• Multi-select: Shift+Click to toggle, drag empty space to box-select</div>
       </div>
     </div>
 
@@ -433,6 +439,12 @@
         builder.setSnapToGrid(snapToGridCheckbox.checked);
       });
 
+      // Attach change handler to multi-select checkbox
+      const multiSelectCheckbox = document.getElementById('multi-select');
+      multiSelectCheckbox.addEventListener('change', () => {
+        builder.setMultiSelect(multiSelectCheckbox.checked);
+      });
+
       // ===== EVENT LOGGING =====
       // Subscribe to key events to demonstrate the event system
 
@@ -454,6 +466,10 @@
 
       builder.on('edgeRemoved', ({ edge }) => {
         console.log(`✗ Edge removed: ${edge.a.nodeId}:${edge.a.portId} ↔ ${edge.b.nodeId}:${edge.b.portId}`);
+      });
+
+      builder.on('nodeSelected', ({ nodeId, nodeIds }) => {
+        console.log(`☐ Selection: ${nodeIds.length} node(s), primary: ${nodeId}`);
       });
 
       builder.on('toolChanged', ({ from, to }) => {

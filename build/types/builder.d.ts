@@ -29,6 +29,7 @@ export type GraphBuilderOptions<TNodeData = unknown, TEdgeData = unknown, TPortD
     capabilities?: GraphBuilderCapabilities;
     allowSelfConnection?: boolean;
     allowMultipleIncomingEdges?: boolean;
+    multiSelect?: boolean;
     pixelRatio?: number;
     canConnectPorts?: (params: {
         fromNode: Node<TNodeData, TPortData>;
@@ -52,6 +53,7 @@ export type RequiredGraphBuilderOptions<TNodeData, TEdgeData, TPortData> = {
     autoStart: boolean;
     allowSelfConnection: boolean;
     allowMultipleIncomingEdges: boolean;
+    multiSelect: boolean;
     pixelRatio?: number;
     canConnectPorts?: GraphBuilderOptions<TNodeData, TEdgeData, TPortData>['canConnectPorts'];
     resolveEdgeTheme?: GraphBuilderOptions<TNodeData, TEdgeData, TPortData>['resolveEdgeTheme'];
@@ -115,6 +117,13 @@ export type EdgePreviewDrawContext = {
     fromDirection: vec2;
     toDirection: vec2;
 };
+export type SelectionBoxDrawContext = {
+    position: vec2;
+    size: vec2;
+    start: vec2;
+    end: vec2;
+    nodeIds: string[];
+};
 export type EdgeDashEffectDrawContext = {
     edge: Edge;
     channel: GraphEffectChannel;
@@ -146,7 +155,7 @@ export type PortPulseEffectDrawContext = {
     config: PortPulseEffectConfig;
 };
 export type GraphBuilderCallbackRenderMode = 'replace' | 'overlay';
-export type GraphBuilderRenderCallbackName = 'drawGridDot' | 'drawNodeFrame' | 'drawNodeContent' | 'drawDeleteButton' | 'drawResizeHandle' | 'drawPort' | 'drawEdge' | 'drawEdgePreview' | 'drawEdgeDashEffect' | 'drawEdgeDotEffect' | 'drawPortPulseEffect';
+export type GraphBuilderRenderCallbackName = 'drawGridDot' | 'drawNodeFrame' | 'drawNodeContent' | 'drawDeleteButton' | 'drawResizeHandle' | 'drawPort' | 'drawEdge' | 'drawEdgePreview' | 'drawSelectionBox' | 'drawEdgeDashEffect' | 'drawEdgeDotEffect' | 'drawPortPulseEffect';
 export type GraphBuilderCallbackRenderModes = Partial<Record<GraphBuilderRenderCallbackName, GraphBuilderCallbackRenderMode>>;
 export type GraphBuilderRenderCallback<TDrawContext> = (context: CanvasRenderingContext2D, drawContext: TDrawContext, drawDefault: () => void) => void | boolean;
 export type GraphBuilderCallbacks = {
@@ -159,6 +168,7 @@ export type GraphBuilderCallbacks = {
     drawPort?: GraphBuilderRenderCallback<PortDrawContext>;
     drawEdge?: GraphBuilderRenderCallback<EdgeDrawContext>;
     drawEdgePreview?: GraphBuilderRenderCallback<EdgePreviewDrawContext>;
+    drawSelectionBox?: GraphBuilderRenderCallback<SelectionBoxDrawContext>;
     drawEdgeDashEffect?: GraphBuilderRenderCallback<EdgeDashEffectDrawContext>;
     drawEdgeDotEffect?: GraphBuilderRenderCallback<EdgeDotEffectDrawContext>;
     drawPortPulseEffect?: GraphBuilderRenderCallback<PortPulseEffectDrawContext>;

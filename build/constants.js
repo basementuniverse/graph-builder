@@ -92,6 +92,11 @@ exports.DEFAULT_THEME = {
     edgeDotColor: '#fde047',
     edgeDotRadius: 4,
     edgeDotOpacity: 1,
+    selectionBoxFillColor: '#fff1',
+    selectionBoxBorderColor: '#fff6',
+    selectionBoxBorderWidth: 1,
+    selectionBoxBorderRadius: 2,
+    selectionBoxBorderDash: [],
 };
 exports.DEFAULT_EFFECTS = {
     enabled: true,

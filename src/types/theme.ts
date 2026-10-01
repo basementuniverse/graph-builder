@@ -89,6 +89,20 @@ export type EdgeTheme = {
   edgeDotOpacity: number;
 };
 
+export type SelectionBoxTheme = {
+  selectionBoxFillColor: string;
+  selectionBoxBorderColor: string;
+  selectionBoxBorderWidth: number;
+  selectionBoxBorderRadius: number;
+
+  /**
+   * Line dash pattern for the selection box border (see
+   * `CanvasRenderingContext2D.setLineDash`); use an empty array for a solid
+   * border
+   */
+  selectionBoxBorderDash: number[];
+};
+
 export type GraphBuilderTheme = {
   // Background
   backgroundColor: string;
@@ -98,4 +112,5 @@ export type GraphBuilderTheme = {
   gridDotLineWidth: number;
 } & NodeTheme &
   PortTheme &
-  EdgeTheme;
+  EdgeTheme &
+  SelectionBoxTheme;

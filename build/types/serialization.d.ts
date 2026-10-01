@@ -10,6 +10,7 @@ export type GraphDocument<TNodeData = unknown, TEdgeData = unknown, TPortData = 
         cameraPosition: vec2;
         cameraScale: number;
         selectedNodeId: string | null;
+        selectedNodeIds?: string[];
     };
 };
 export type GraphDomainNode<TNodeData = unknown> = {

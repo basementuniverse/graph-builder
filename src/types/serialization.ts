@@ -15,6 +15,14 @@ export type GraphDocument<
     cameraPosition: vec2;
     cameraScale: number;
     selectedNodeId: string | null;
+
+    /**
+     * All selected nodes, when multi-select is enabled
+     *
+     * Documents saved before multi-select was added only have
+     * `selectedNodeId`
+     */
+    selectedNodeIds?: string[];
   };
 };
 

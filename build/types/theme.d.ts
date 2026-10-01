@@ -64,9 +64,16 @@ export type EdgeTheme = {
     edgeDotRadius: number;
     edgeDotOpacity: number;
 };
+export type SelectionBoxTheme = {
+    selectionBoxFillColor: string;
+    selectionBoxBorderColor: string;
+    selectionBoxBorderWidth: number;
+    selectionBoxBorderRadius: number;
+    selectionBoxBorderDash: number[];
+};
 export type GraphBuilderTheme = {
     backgroundColor: string;
     gridDotColor: string;
     gridDotLineWidth: number;
-} & NodeTheme & PortTheme & EdgeTheme;
+} & NodeTheme & PortTheme & EdgeTheme & SelectionBoxTheme;
 //# sourceMappingURL=theme.d.ts.map

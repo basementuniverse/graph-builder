@@ -116,6 +116,15 @@ type GridChunk = {
   ) => void;
 };
 
+type SelectionBox = {
+  start: vec2;
+  end: vec2;
+
+  // Nodes that were already selected when the box started (when extending
+  // the selection with Shift) and which stay selected regardless of the box
+  baseSelection: string[];
+};
+
 type GridRenderConfig = {
   gridSize: number;
   gridDotLineWidth: number;
@@ -174,9 +183,23 @@ export default class GraphBuilder<
   private hoveredNodeId: string | null = null;
   private hoveredEdgeId: string | null = null;
   private hoveredPort: PortRef | null = null;
-  private selectedNodeId: string | null = null;
+  // The last id is the primary selection
+  private selectedNodeIds: string[] = [];
 
+  // The node under the pointer when a drag started; every node in
+  // `dragStartPositions` (i.e. the whole selection) moves with it
   private draggingNodeId: string | null = null;
+  private dragStartPositions: Map<string, vec2> = new Map();
+  private dragMoved = false;
+
+  // Pressing an already-selected node keeps the rest of the selection so that
+  // it can be dragged as a group; if the pointer is released without moving,
+  // the selection collapses to just that node
+  private collapseSelectionTo: string | null = null;
+
+  private selectionBox: SelectionBox | null = null;
+  private middlePanning = false;
+  private middlePanSwitchedTool = false;
   private resizingNodeId: string | null = null;
   private creatingEdge: EdgeTool | null = null;
   private panOffset: vec2 | null = null;
@@ -202,6 +225,14 @@ export default class GraphBuilder<
     this.focusCanvas();
   };
 
+  // Middle-dragging pans the camera, so stop the browser from also starting
+  // its own auto-scroll
+  private readonly handleCanvasMouseDown = (e: MouseEvent) => {
+    if (e.button === InputManager.MouseButton.Middle) {
+      e.preventDefault();
+    }
+  };
+
   // The mouse wheel zooms the camera while the canvas is focused, so stop it
   // from also scrolling the page
   private readonly handleCanvasWheel = (e: WheelEvent) => {
@@ -217,13 +248,8 @@ export default class GraphBuilder<
       this.stopCreatingEdge();
     }
 
-    if (this.draggingNodeId) {
-      const node = this.graph.nodes.find(n => n.id === this.draggingNodeId);
-      if (node) {
-        this.ensureNodeState(node).dragging = false;
-      }
-    }
-    this.draggingNodeId = null;
+    this.stopDraggingNodes(true);
+    this.selectionBox = null;
 
     if (this.resizingNodeId) {
       const node = this.graph.nodes.find(n => n.id === this.resizingNodeId);
@@ -322,6 +348,7 @@ export default class GraphBuilder<
       this.handleCanvasPointerDown,
       false
     );
+    this.canvas.addEventListener('mousedown', this.handleCanvasMouseDown, false);
     this.canvas.addEventListener('wheel', this.handleCanvasWheel, {
       passive: false,
     });
@@ -346,6 +373,7 @@ export default class GraphBuilder<
       autoStart: options.autoStart ?? true,
       allowSelfConnection: options.allowSelfConnection ?? false,
       allowMultipleIncomingEdges: options.allowMultipleIncomingEdges ?? false,
+      multiSelect: options.multiSelect ?? false,
       pixelRatio: options.pixelRatio,
       canConnectPorts: options.canConnectPorts,
       resolveEdgeTheme: options.resolveEdgeTheme,
@@ -469,6 +497,11 @@ export default class GraphBuilder<
       this.handleCanvasPointerDown,
       false
     );
+    this.canvas.removeEventListener(
+      'mousedown',
+      this.handleCanvasMouseDown,
+      false
+    );
     this.canvas.removeEventListener('wheel', this.handleCanvasWheel);
     window.removeEventListener('pointerup', this.handleWindowPointerUp, false);
     window.removeEventListener(
@@ -548,6 +581,22 @@ export default class GraphBuilder<
 
   public setSnapToGrid(enabled: boolean) {
     this.options.snapToGrid = enabled;
+  }
+
+  /**
+   * Enable or disable multi-select
+   *
+   * Disabling it reduces the selection to the primary (most recently
+   * selected) node
+   */
+  public setMultiSelect(enabled: boolean) {
+    this.options.multiSelect = enabled;
+    if (!enabled) {
+      this.selectionBox = null;
+      this.applySelection(this.selectedNodeIds.slice(-1), {
+        bringToFront: false,
+      });
+    }
   }
 
   public setGridSize(size: number) {
@@ -687,8 +736,19 @@ export default class GraphBuilder<
     return true;
   }
 
+  /**
+   * Get the primary (most recently selected) node, or null if nothing is
+   * selected
+   */
   public getSelectedNodeId(): string | null {
-    return this.selectedNodeId;
+    return this.selectedNodeIds[this.selectedNodeIds.length - 1] ?? null;
+  }
+
+  /**
+   * Get all selected nodes, with the primary selection last
+   */
+  public getSelectedNodeIds(): string[] {
+    return [...this.selectedNodeIds];
   }
 
   /**
@@ -702,22 +762,29 @@ export default class GraphBuilder<
       return false;
     }
 
-    this.selectedNodeId = nodeId;
-    for (const node of this.graph.nodes) {
-      const state = this.ensureNodeState(node);
-      state.selected = node.id === nodeId;
+    this.applySelection(nodeId === null ? [] : [nodeId], { force: true });
+
+    return true;
+  }
+
+  /**
+   * Replace the selection with the given nodes (bringing them to the front);
+   * the last id becomes the primary selection. Pass an empty array to clear
+   * the selection
+   *
+   * If multi-select is disabled, only the last node is selected
+   *
+   * Returns false (without changing the selection) if any node doesn't exist
+   */
+  public selectNodes(nodeIds: string[]): boolean {
+    if (!nodeIds.every(id => this.graph.nodes.some(n => n.id === id))) {
+      return false;
     }
 
-    if (nodeId !== null) {
-      const index = this.graph.nodes.findIndex(node => node.id === nodeId);
-      if (index !== -1) {
-        const node = this.graph.nodes[index];
-        this.graph.nodes.splice(index, 1);
-        this.graph.nodes.push(node);
-      }
-    }
-
-    this.eventBus.emit('nodeSelected', { nodeId });
+    this.applySelection(
+      this.options.multiSelect ? nodeIds : nodeIds.slice(-1),
+      { force: true }
+    );
 
     return true;
   }
@@ -928,7 +995,8 @@ export default class GraphBuilder<
       layout: {
         cameraPosition: vec2(this.camera.position),
         cameraScale: this.camera.scale,
-        selectedNodeId: this.selectedNodeId,
+        selectedNodeId: this.getSelectedNodeId(),
+        selectedNodeIds: [...this.selectedNodeIds],
       },
     };
   }
@@ -971,12 +1039,15 @@ export default class GraphBuilder<
     this.hoveredEdgeId = null;
     this.hoveredPort = null;
     this.draggingNodeId = null;
+    this.dragStartPositions.clear();
+    this.collapseSelectionTo = null;
     this.resizingNodeId = null;
     this.creatingEdge = null;
+    this.selectionBox = null;
 
-    if (this.selectedNodeId !== null) {
-      this.selectedNodeId = null;
-      this.eventBus.emit('nodeSelected', { nodeId: null });
+    if (this.selectedNodeIds.length > 0) {
+      this.selectedNodeIds = [];
+      this.eventBus.emit('nodeSelected', { nodeId: null, nodeIds: [] });
     }
 
     this.eventBus.emit('graphLoaded', {
@@ -995,8 +1066,14 @@ export default class GraphBuilder<
     if (document.layout) {
       this.camera.positionImmediate = vec2(document.layout.cameraPosition);
       this.camera.scale = document.layout.cameraScale;
-      if (document.layout.selectedNodeId !== null) {
-        this.selectNode(document.layout.selectedNodeId);
+      const selectedNodeIds = (
+        document.layout.selectedNodeIds ??
+        (document.layout.selectedNodeId !== null
+          ? [document.layout.selectedNodeId]
+          : [])
+      ).filter(id => this.graph.nodes.some(n => n.id === id));
+      if (selectedNodeIds.length > 0) {
+        this.selectNodes(selectedNodeIds);
       }
     }
   }
@@ -1157,14 +1234,21 @@ export default class GraphBuilder<
       this.clearPortPulseEffects({ nodeId, portId: port.id });
     }
 
-    if (this.selectedNodeId === nodeId) {
-      this.selectedNodeId = null;
+    this.selectedNodeIds = this.selectedNodeIds.filter(id => id !== nodeId);
+    if (this.selectionBox) {
+      this.selectionBox.baseSelection = this.selectionBox.baseSelection.filter(
+        id => id !== nodeId
+      );
     }
     if (this.hoveredNodeId === nodeId) {
       this.hoveredNodeId = null;
     }
     if (this.draggingNodeId === nodeId) {
-      this.draggingNodeId = null;
+      this.stopDraggingNodes(false);
+    }
+    this.dragStartPositions.delete(nodeId);
+    if (this.collapseSelectionTo === nodeId) {
+      this.collapseSelectionTo = null;
     }
     if (this.resizingNodeId === nodeId) {
       this.resizingNodeId = null;
@@ -1640,6 +1724,9 @@ export default class GraphBuilder<
       this.drawEdgePreviewPort();
       this.drawEdgePreview();
     }
+    if (this.selectionBox) {
+      this.drawSelectionBox(this.selectionBox);
+    }
 
     Debug.draw(this.context);
     this.context.restore();
@@ -1715,10 +1802,34 @@ export default class GraphBuilder<
   private updateCamera(dt: number, interactionsEnabled: boolean) {
     if (!interactionsEnabled) {
       this.panOffset = null;
+      this.stopMiddlePan();
       return;
     }
 
-    if (this.tool === ToolMode.Pan && InputManager.mouseDown()) {
+    // Dragging with the middle button temporarily switches to Pan mode, like
+    // holding Space, unless another interaction is already in progress
+    if (
+      InputManager.mousePressed(InputManager.MouseButton.Middle) &&
+      !this.middlePanning &&
+      !this.isInteracting()
+    ) {
+      this.middlePanning = true;
+      if (this.tool !== ToolMode.Pan) {
+        this.setTool(ToolMode.Pan, true);
+        this.middlePanSwitchedTool = true;
+      }
+    }
+    if (
+      this.middlePanning &&
+      !InputManager.mouseDown(InputManager.MouseButton.Middle)
+    ) {
+      this.stopMiddlePan();
+    }
+
+    if (
+      (this.tool === ToolMode.Pan && InputManager.mouseDown()) ||
+      this.middlePanning
+    ) {
       const cameraPosition = this.camera.screenToWorld(
         InputManager.mousePosition
       );
@@ -1770,6 +1881,28 @@ export default class GraphBuilder<
     }
   }
 
+  private stopMiddlePan() {
+    if (!this.middlePanning) {
+      return;
+    }
+
+    this.middlePanning = false;
+    this.panOffset = null;
+    if (this.middlePanSwitchedTool && this.tool === ToolMode.Pan) {
+      this.resetTool();
+    }
+    this.middlePanSwitchedTool = false;
+  }
+
+  private isInteracting() {
+    return (
+      !!this.draggingNodeId ||
+      !!this.resizingNodeId ||
+      !!this.creatingEdge ||
+      !!this.selectionBox
+    );
+  }
+
   private updatePortStates(mouse: vec2) {
     this.hoveredPort = null;
     for (const node of this.graph.nodes) {
@@ -1781,6 +1914,10 @@ export default class GraphBuilder<
         state.connectable = true;
         state.invalidReason = null;
       }
+    }
+
+    if (this.selectionBox) {
+      return;
     }
 
     if (this.creatingEdge) {
@@ -1857,6 +1994,7 @@ export default class GraphBuilder<
 
       const hovered =
         [ToolMode.Select, ToolMode.ResizeNode].includes(this.tool) &&
+        !this.selectionBox &&
         pointInRectangle(mouse, {
           position: node.position,
           size: node.size,
@@ -1929,7 +2067,8 @@ export default class GraphBuilder<
 
     if (
       [ToolMode.ResizeNode, ToolMode.CreateEdge].includes(this.tool) ||
-      !!this.draggingNodeId
+      !!this.draggingNodeId ||
+      !!this.selectionBox
     ) {
       return;
     }
@@ -2008,21 +2147,46 @@ export default class GraphBuilder<
       ? this.resolvePortEndpoint(this.hoveredPort)
       : null;
 
+    // Only the left button (or touch) drives interactions; the middle button
+    // pans the camera
+    const pressed =
+      InputManager.mousePressed(InputManager.MouseButton.Left) &&
+      !this.middlePanning;
+    const down = InputManager.mouseDown(InputManager.MouseButton.Left);
+    const ctrl = InputManager.keyDown('ControlLeft');
+    const shift =
+      InputManager.keyDown('ShiftLeft') || InputManager.keyDown('ShiftRight');
+    const multiSelect = this.options.multiSelect;
+
     if (
       this.tool === ToolMode.Select &&
-      InputManager.mousePressed() &&
+      pressed &&
       !hoveredNode &&
       !hoveredPort
     ) {
-      this.selectNode(null);
+      // With multi-select, Shift+dragging a selection box adds to the
+      // existing selection instead of replacing it
+      const additive = multiSelect && shift;
+      if (!additive) {
+        this.applySelection([], { bringToFront: false });
+      }
+
+      // Ctrl+click on an edge removes it (below), so don't start a box
+      if (multiSelect && !(ctrl && this.hoveredEdgeId)) {
+        this.selectionBox = {
+          start: vec2(mouse),
+          end: vec2(mouse),
+          baseSelection: [...this.selectedNodeIds],
+        };
+      }
     }
 
     if (
       hoveredNode &&
       hoveredNodeState &&
       hoveredNodeState.selected &&
-      InputManager.mousePressed() &&
-      InputManager.keyDown('ControlLeft')
+      pressed &&
+      ctrl
     ) {
       this.removeNode(hoveredNode.id);
       return;
@@ -2033,8 +2197,8 @@ export default class GraphBuilder<
       this.hoveredEdgeId &&
       !hoveredNode &&
       !hoveredPort &&
-      InputManager.mousePressed() &&
-      InputManager.keyDown('ControlLeft')
+      pressed &&
+      ctrl
     ) {
       const hoveredEdge = this.findEdgeByKey(this.hoveredEdgeId);
       if (hoveredEdge) {
@@ -2043,11 +2207,7 @@ export default class GraphBuilder<
       return;
     }
 
-    if (
-      hoveredNode &&
-      hoveredNodeState?.deleteHovered &&
-      InputManager.mousePressed()
-    ) {
+    if (hoveredNode && hoveredNodeState?.deleteHovered && pressed) {
       this.removeNode(hoveredNode.id);
       return;
     }
@@ -2058,16 +2218,12 @@ export default class GraphBuilder<
       this.createNodeTemplate &&
       !hoveredNode &&
       !hoveredPort &&
-      InputManager.mousePressed()
+      pressed
     ) {
       this.createNode(mouse);
     }
 
-    if (
-      this.options.capabilities.createEdges &&
-      hoveredPort &&
-      InputManager.mousePressed()
-    ) {
+    if (this.options.capabilities.createEdges && hoveredPort && pressed) {
       const port = this.resolveNodeAndPort(hoveredPort)?.port;
       const incoming = this.findIncomingEdgesForPort(hoveredPort);
 
@@ -2093,18 +2249,43 @@ export default class GraphBuilder<
     }
 
     if (
-      this.options.capabilities.moveNodes &&
       this.tool === ToolMode.Select &&
       hoveredNode &&
-      hoveredNodeState &&
       !hoveredPort &&
       !this.draggingNodeId &&
-      InputManager.mousePressed()
+      pressed
     ) {
-      this.selectNode(hoveredNode.id);
-      this.draggingNodeId = hoveredNode.id;
-      hoveredNodeState.dragging = true;
-      hoveredNodeState.dragOffset = vec2.sub(mouse, hoveredNode.position);
+      const alreadySelected = this.selectedNodeIds.includes(hoveredNode.id);
+      let startDrag = true;
+
+      if (multiSelect && shift) {
+        // Shift+click toggles the node in the selection
+        if (alreadySelected) {
+          this.applySelection(
+            this.selectedNodeIds.filter(id => id !== hoveredNode.id),
+            { bringToFront: false }
+          );
+          startDrag = false;
+        } else {
+          this.applySelection([...this.selectedNodeIds, hoveredNode.id]);
+        }
+      } else if (multiSelect && alreadySelected) {
+        // Keep the rest of the selection so it can be dragged as a group,
+        // making this node the primary selection
+        if (this.selectedNodeIds.length > 1) {
+          this.collapseSelectionTo = hoveredNode.id;
+        }
+        this.applySelection([
+          ...this.selectedNodeIds.filter(id => id !== hoveredNode.id),
+          hoveredNode.id,
+        ]);
+      } else {
+        this.applySelection([hoveredNode.id]);
+      }
+
+      if (startDrag && this.options.capabilities.moveNodes) {
+        this.startDraggingNodes(hoveredNode, mouse);
+      }
     }
 
     if (
@@ -2114,7 +2295,7 @@ export default class GraphBuilder<
       hoveredNodeState &&
       hoveredNodeState.resizeHovered &&
       !this.resizingNodeId &&
-      InputManager.mousePressed()
+      pressed
     ) {
       this.resizingNodeId = hoveredNode.id;
       hoveredNodeState.resizing = true;
@@ -2125,23 +2306,11 @@ export default class GraphBuilder<
     }
 
     if (this.draggingNodeId) {
-      const node = this.graph.nodes.find(n => n.id === this.draggingNodeId);
-      const state = node ? this.ensureNodeState(node) : null;
-      if (node && state) {
-        const from = vec2(node.position);
-        node.position = vec2.sub(mouse, state.dragOffset);
-        if (this.options.snapToGrid) {
-          node.position = roundVec(node.position, this.options.gridSize);
-        }
+      this.updateDraggingNodes(mouse);
+    }
 
-        if (from.x !== node.position.x || from.y !== node.position.y) {
-          this.eventBus.emit('nodeMoved', {
-            nodeId: node.id,
-            from,
-            to: vec2(node.position),
-          });
-        }
-      }
+    if (this.selectionBox) {
+      this.updateSelectionBox(mouse);
     }
 
     if (this.resizingNodeId) {
@@ -2179,14 +2348,9 @@ export default class GraphBuilder<
       );
     }
 
-    if (!InputManager.mouseDown()) {
-      if (this.draggingNodeId) {
-        const node = this.graph.nodes.find(n => n.id === this.draggingNodeId);
-        if (node) {
-          this.ensureNodeState(node).dragging = false;
-        }
-      }
-      this.draggingNodeId = null;
+    if (!down) {
+      this.stopDraggingNodes(true);
+      this.selectionBox = null;
 
       if (this.resizingNodeId) {
         const node = this.graph.nodes.find(n => n.id === this.resizingNodeId);
@@ -2200,9 +2364,193 @@ export default class GraphBuilder<
     }
   }
 
+  private startDraggingNodes(node: Node<TNodeData, TPortData>, mouse: vec2) {
+    this.draggingNodeId = node.id;
+    this.dragMoved = false;
+    this.dragStartPositions.clear();
+
+    // The dragged node is always selected by this point, so this moves the
+    // whole selection (which is just this node without multi-select)
+    for (const id of this.selectedNodeIds) {
+      const selected = this.graph.nodes.find(n => n.id === id);
+      if (!selected) {
+        continue;
+      }
+
+      const state = this.ensureNodeState(selected);
+      state.dragging = true;
+      state.dragOffset = vec2.sub(mouse, selected.position);
+      this.dragStartPositions.set(id, vec2(selected.position));
+    }
+  }
+
+  private updateDraggingNodes(mouse: vec2) {
+    const primary = this.graph.nodes.find(n => n.id === this.draggingNodeId);
+    const primaryStart = this.draggingNodeId
+      ? this.dragStartPositions.get(this.draggingNodeId)
+      : undefined;
+    if (!primary || !primaryStart) {
+      return;
+    }
+
+    // Snap the node under the pointer, then move the rest of the selection by
+    // the same amount so that the nodes keep their relative positions
+    let target = vec2.sub(mouse, this.ensureNodeState(primary).dragOffset);
+    if (this.options.snapToGrid) {
+      target = roundVec(target, this.options.gridSize);
+    }
+    const delta = vec2.sub(target, primaryStart);
+
+    for (const [id, start] of this.dragStartPositions) {
+      const node = this.graph.nodes.find(n => n.id === id);
+      if (!node) {
+        continue;
+      }
+
+      const from = vec2(node.position);
+      node.position = vec2.add(start, delta);
+
+      if (from.x !== node.position.x || from.y !== node.position.y) {
+        this.dragMoved = true;
+        this.eventBus.emit('nodeMoved', {
+          nodeId: node.id,
+          from,
+          to: vec2(node.position),
+        });
+      }
+    }
+  }
+
+  /**
+   * Finish dragging nodes; when `commit` is true, a click on an
+   * already-selected node that didn't move it collapses the selection to that
+   * node
+   */
+  private stopDraggingNodes(commit: boolean) {
+    for (const id of this.dragStartPositions.keys()) {
+      const node = this.graph.nodes.find(n => n.id === id);
+      if (node) {
+        this.ensureNodeState(node).dragging = false;
+      }
+    }
+
+    const collapseTo = this.collapseSelectionTo;
+    const moved = this.dragMoved;
+
+    this.draggingNodeId = null;
+    this.dragStartPositions.clear();
+    this.dragMoved = false;
+    this.collapseSelectionTo = null;
+
+    if (commit && collapseTo !== null && !moved) {
+      this.applySelection([collapseTo], { bringToFront: false });
+    }
+  }
+
+  private updateSelectionBox(mouse: vec2) {
+    if (!this.selectionBox) {
+      return;
+    }
+
+    this.selectionBox.end = vec2(mouse);
+    const boxed = this.nodesInSelectionBox(this.selectionBox).filter(
+      id => !this.selectionBox!.baseSelection.includes(id)
+    );
+
+    this.applySelection([...this.selectionBox.baseSelection, ...boxed], {
+      bringToFront: false,
+    });
+  }
+
+  private selectionBoxBounds(box: SelectionBox) {
+    const min = vec2(
+      Math.min(box.start.x, box.end.x),
+      Math.min(box.start.y, box.end.y)
+    );
+    const max = vec2(
+      Math.max(box.start.x, box.end.x),
+      Math.max(box.start.y, box.end.y)
+    );
+    return { position: min, size: vec2.sub(max, min) };
+  }
+
+  /**
+   * Get the ids of nodes that overlap the selection box, in draw order
+   */
+  private nodesInSelectionBox(box: SelectionBox): string[] {
+    const { position, size } = this.selectionBoxBounds(box);
+    if (size.x === 0 && size.y === 0) {
+      return [];
+    }
+
+    return this.graph.nodes
+      .filter(
+        node =>
+          node.position.x <= position.x + size.x &&
+          node.position.x + node.size.x >= position.x &&
+          node.position.y <= position.y + size.y &&
+          node.position.y + node.size.y >= position.y
+      )
+      .map(node => node.id);
+  }
+
+  /**
+   * Replace the selection; the last id is the primary selection
+   *
+   * `nodeSelected` is emitted when the selection changes, or always if
+   * `force` is true. With `bringToFront`, the selected nodes are moved to the
+   * top of the draw order (keeping their relative order, with the primary
+   * selection on top)
+   */
+  private applySelection(
+    nodeIds: string[],
+    options: { force?: boolean; bringToFront?: boolean } = {}
+  ) {
+    // Keep the last occurrence of any duplicate ids, so that the last id
+    // passed in stays the primary selection
+    const next = nodeIds.filter(
+      (id, index) =>
+        nodeIds.lastIndexOf(id) === index &&
+        this.graph.nodes.some(n => n.id === id)
+    );
+    const changed =
+      next.length !== this.selectedNodeIds.length ||
+      next.some((id, index) => id !== this.selectedNodeIds[index]);
+
+    this.selectedNodeIds = next;
+    for (const node of this.graph.nodes) {
+      this.ensureNodeState(node).selected = next.includes(node.id);
+    }
+
+    if ((options.bringToFront ?? true) && next.length > 0) {
+      const selected = next
+        .map(id => this.graph.nodes.find(n => n.id === id))
+        .filter((node): node is Node<TNodeData, TPortData> => !!node);
+      this.graph.nodes = [
+        ...this.graph.nodes.filter(node => !next.includes(node.id)),
+        ...selected.slice(0, -1).sort(
+          (a, b) => this.graph.nodes.indexOf(a) - this.graph.nodes.indexOf(b)
+        ),
+        ...selected.slice(-1),
+      ];
+    }
+
+    if (changed || options.force) {
+      this.eventBus.emit('nodeSelected', {
+        nodeId: this.getSelectedNodeId(),
+        nodeIds: [...next],
+      });
+    }
+  }
+
   private handleKeyboardShortcuts() {
-    if (InputManager.keyPressed('Delete') && this.selectedNodeId) {
-      this.removeNode(this.selectedNodeId);
+    if (InputManager.keyPressed('Delete') && this.selectedNodeIds.length > 0) {
+      for (const nodeId of [...this.selectedNodeIds]) {
+        const node = this.graph.nodes.find(n => n.id === nodeId);
+        if (node && (node.deletable ?? true)) {
+          this.removeNode(nodeId);
+        }
+      }
     }
   }
 
@@ -2274,13 +2622,9 @@ export default class GraphBuilder<
   }
 
   private cancelActiveInteractions() {
-    if (this.draggingNodeId) {
-      const node = this.graph.nodes.find(n => n.id === this.draggingNodeId);
-      if (node) {
-        this.ensureNodeState(node).dragging = false;
-      }
-    }
-    this.draggingNodeId = null;
+    this.stopDraggingNodes(false);
+    this.selectionBox = null;
+    this.stopMiddlePan();
 
     if (this.resizingNodeId) {
       const node = this.graph.nodes.find(n => n.id === this.resizingNodeId);
@@ -3037,6 +3381,47 @@ export default class GraphBuilder<
           this.options.gridSize
         );
         this.context.stroke();
+        this.context.restore();
+      }
+    );
+  }
+
+  private drawSelectionBox(box: SelectionBox) {
+    const { position, size } = this.selectionBoxBounds(box);
+    if (size.x === 0 && size.y === 0) {
+      return;
+    }
+
+    const theme = this.options.theme;
+    this.invokeDrawCallback(
+      this.context,
+      'drawSelectionBox',
+      this.options.callbacks.drawSelectionBox,
+      {
+        position: vec2(position),
+        size: vec2(size),
+        start: vec2(box.start),
+        end: vec2(box.end),
+        nodeIds: this.nodesInSelectionBox(box),
+      },
+      () => {
+        const radius = Math.min(
+          theme.selectionBoxBorderRadius,
+          size.x / 2,
+          size.y / 2
+        );
+
+        this.context.save();
+        this.context.fillStyle = theme.selectionBoxFillColor;
+        roundedRect(this.context, position, size, radius);
+        this.context.fill();
+
+        if (theme.selectionBoxBorderWidth > 0) {
+          this.context.strokeStyle = theme.selectionBoxBorderColor;
+          this.context.lineWidth = theme.selectionBoxBorderWidth;
+          this.context.setLineDash(theme.selectionBoxBorderDash);
+          this.context.stroke();
+        }
         this.context.restore();
       }
     );

@@ -3236,7 +3236,13 @@ Debug.DEFAULT_OPTIONS = {
     edgeDashLineWidth: 3,
     edgeDotColor: "#fde047",
     edgeDotRadius: 4,
-    edgeDotOpacity: 1
+    edgeDotOpacity: 1,
+    // Selection box
+    selectionBoxFillColor: "#fff1",
+    selectionBoxBorderColor: "#fff6",
+    selectionBoxBorderWidth: 1,
+    selectionBoxBorderRadius: 2,
+    selectionBoxBorderDash: []
   };
   var DEFAULT_EFFECTS = {
     enabled: true,
@@ -4028,8 +4034,20 @@ Debug.DEFAULT_OPTIONS = {
       this.hoveredNodeId = null;
       this.hoveredEdgeId = null;
       this.hoveredPort = null;
-      this.selectedNodeId = null;
+      // The last id is the primary selection
+      this.selectedNodeIds = [];
+      // The node under the pointer when a drag started; every node in
+      // `dragStartPositions` (i.e. the whole selection) moves with it
       this.draggingNodeId = null;
+      this.dragStartPositions = /* @__PURE__ */ new Map();
+      this.dragMoved = false;
+      // Pressing an already-selected node keeps the rest of the selection so that
+      // it can be dragged as a group; if the pointer is released without moving,
+      // the selection collapses to just that node
+      this.collapseSelectionTo = null;
+      this.selectionBox = null;
+      this.middlePanning = false;
+      this.middlePanSwitchedTool = false;
       this.resizingNodeId = null;
       this.creatingEdge = null;
       this.panOffset = null;
@@ -4050,6 +4068,13 @@ Debug.DEFAULT_OPTIONS = {
       this.handleCanvasPointerDown = () => {
         this.focusCanvas();
       };
+      // Middle-dragging pans the camera, so stop the browser from also starting
+      // its own auto-scroll
+      this.handleCanvasMouseDown = (e) => {
+        if (e.button === import_input_manager.default.MouseButton.Middle) {
+          e.preventDefault();
+        }
+      };
       // The mouse wheel zooms the camera while the canvas is focused, so stop it
       // from also scrolling the page
       this.handleCanvasWheel = (e) => {
@@ -4063,13 +4088,8 @@ Debug.DEFAULT_OPTIONS = {
           this.updatePortStates(mouse);
           this.stopCreatingEdge();
         }
-        if (this.draggingNodeId) {
-          const node = this.graph.nodes.find((n) => n.id === this.draggingNodeId);
-          if (node) {
-            this.ensureNodeState(node).dragging = false;
-          }
-        }
-        this.draggingNodeId = null;
+        this.stopDraggingNodes(true);
+        this.selectionBox = null;
         if (this.resizingNodeId) {
           const node = this.graph.nodes.find((n) => n.id === this.resizingNodeId);
           if (node) {
@@ -4145,6 +4165,7 @@ Debug.DEFAULT_OPTIONS = {
         this.handleCanvasPointerDown,
         false
       );
+      this.canvas.addEventListener("mousedown", this.handleCanvasMouseDown, false);
       this.canvas.addEventListener("wheel", this.handleCanvasWheel, {
         passive: false
       });
@@ -4167,6 +4188,7 @@ Debug.DEFAULT_OPTIONS = {
         autoStart: options.autoStart ?? true,
         allowSelfConnection: options.allowSelfConnection ?? false,
         allowMultipleIncomingEdges: options.allowMultipleIncomingEdges ?? false,
+        multiSelect: options.multiSelect ?? false,
         pixelRatio: options.pixelRatio,
         canConnectPorts: options.canConnectPorts,
         resolveEdgeTheme: options.resolveEdgeTheme,
@@ -4265,6 +4287,11 @@ Debug.DEFAULT_OPTIONS = {
         this.handleCanvasPointerDown,
         false
       );
+      this.canvas.removeEventListener(
+        "mousedown",
+        this.handleCanvasMouseDown,
+        false
+      );
       this.canvas.removeEventListener("wheel", this.handleCanvasWheel);
       window.removeEventListener("pointerup", this.handleWindowPointerUp, false);
       window.removeEventListener(
@@ -4331,6 +4358,21 @@ Debug.DEFAULT_OPTIONS = {
     }
     setSnapToGrid(enabled) {
       this.options.snapToGrid = enabled;
+    }
+    /**
+     * Enable or disable multi-select
+     *
+     * Disabling it reduces the selection to the primary (most recently
+     * selected) node
+     */
+    setMultiSelect(enabled) {
+      this.options.multiSelect = enabled;
+      if (!enabled) {
+        this.selectionBox = null;
+        this.applySelection(this.selectedNodeIds.slice(-1), {
+          bringToFront: false
+        });
+      }
     }
     setGridSize(size) {
       const next = Math.max(1, size);
@@ -4433,8 +4475,18 @@ Debug.DEFAULT_OPTIONS = {
       );
       return true;
     }
+    /**
+     * Get the primary (most recently selected) node, or null if nothing is
+     * selected
+     */
     getSelectedNodeId() {
-      return this.selectedNodeId;
+      return this.selectedNodeIds[this.selectedNodeIds.length - 1] ?? null;
+    }
+    /**
+     * Get all selected nodes, with the primary selection last
+     */
+    getSelectedNodeIds() {
+      return [...this.selectedNodeIds];
     }
     /**
      * Select a node (bringing it to the front), or pass null to clear the
@@ -4446,20 +4498,26 @@ Debug.DEFAULT_OPTIONS = {
       if (nodeId !== null && !this.graph.nodes.some((n) => n.id === nodeId)) {
         return false;
       }
-      this.selectedNodeId = nodeId;
-      for (const node of this.graph.nodes) {
-        const state = this.ensureNodeState(node);
-        state.selected = node.id === nodeId;
+      this.applySelection(nodeId === null ? [] : [nodeId], { force: true });
+      return true;
+    }
+    /**
+     * Replace the selection with the given nodes (bringing them to the front);
+     * the last id becomes the primary selection. Pass an empty array to clear
+     * the selection
+     *
+     * If multi-select is disabled, only the last node is selected
+     *
+     * Returns false (without changing the selection) if any node doesn't exist
+     */
+    selectNodes(nodeIds) {
+      if (!nodeIds.every((id) => this.graph.nodes.some((n) => n.id === id))) {
+        return false;
       }
-      if (nodeId !== null) {
-        const index = this.graph.nodes.findIndex((node) => node.id === nodeId);
-        if (index !== -1) {
-          const node = this.graph.nodes[index];
-          this.graph.nodes.splice(index, 1);
-          this.graph.nodes.push(node);
-        }
-      }
-      this.eventBus.emit("nodeSelected", { nodeId });
+      this.applySelection(
+        this.options.multiSelect ? nodeIds : nodeIds.slice(-1),
+        { force: true }
+      );
       return true;
     }
     /**
@@ -4615,7 +4673,8 @@ Debug.DEFAULT_OPTIONS = {
         layout: {
           cameraPosition: (0, import_vec9.vec2)(this.camera.position),
           cameraScale: this.camera.scale,
-          selectedNodeId: this.selectedNodeId
+          selectedNodeId: this.getSelectedNodeId(),
+          selectedNodeIds: [...this.selectedNodeIds]
         }
       };
     }
@@ -4653,11 +4712,14 @@ Debug.DEFAULT_OPTIONS = {
       this.hoveredEdgeId = null;
       this.hoveredPort = null;
       this.draggingNodeId = null;
+      this.dragStartPositions.clear();
+      this.collapseSelectionTo = null;
       this.resizingNodeId = null;
       this.creatingEdge = null;
-      if (this.selectedNodeId !== null) {
-        this.selectedNodeId = null;
-        this.eventBus.emit("nodeSelected", { nodeId: null });
+      this.selectionBox = null;
+      if (this.selectedNodeIds.length > 0) {
+        this.selectedNodeIds = [];
+        this.eventBus.emit("nodeSelected", { nodeId: null, nodeIds: [] });
       }
       this.eventBus.emit("graphLoaded", {
         graph: this.serialize()
@@ -4671,8 +4733,9 @@ Debug.DEFAULT_OPTIONS = {
       if (document2.layout) {
         this.camera.positionImmediate = (0, import_vec9.vec2)(document2.layout.cameraPosition);
         this.camera.scale = document2.layout.cameraScale;
-        if (document2.layout.selectedNodeId !== null) {
-          this.selectNode(document2.layout.selectedNodeId);
+        const selectedNodeIds = (document2.layout.selectedNodeIds ?? (document2.layout.selectedNodeId !== null ? [document2.layout.selectedNodeId] : [])).filter((id) => this.graph.nodes.some((n) => n.id === id));
+        if (selectedNodeIds.length > 0) {
+          this.selectNodes(selectedNodeIds);
         }
       }
     }
@@ -4794,14 +4857,21 @@ Debug.DEFAULT_OPTIONS = {
         this.portState.delete(this.portKey(nodeId, port.id));
         this.clearPortPulseEffects({ nodeId, portId: port.id });
       }
-      if (this.selectedNodeId === nodeId) {
-        this.selectedNodeId = null;
+      this.selectedNodeIds = this.selectedNodeIds.filter((id) => id !== nodeId);
+      if (this.selectionBox) {
+        this.selectionBox.baseSelection = this.selectionBox.baseSelection.filter(
+          (id) => id !== nodeId
+        );
       }
       if (this.hoveredNodeId === nodeId) {
         this.hoveredNodeId = null;
       }
       if (this.draggingNodeId === nodeId) {
-        this.draggingNodeId = null;
+        this.stopDraggingNodes(false);
+      }
+      this.dragStartPositions.delete(nodeId);
+      if (this.collapseSelectionTo === nodeId) {
+        this.collapseSelectionTo = null;
       }
       if (this.resizingNodeId === nodeId) {
         this.resizingNodeId = null;
@@ -5139,6 +5209,9 @@ Debug.DEFAULT_OPTIONS = {
         this.drawEdgePreviewPort();
         this.drawEdgePreview();
       }
+      if (this.selectionBox) {
+        this.drawSelectionBox(this.selectionBox);
+      }
       import_debug.default.draw(this.context);
       this.context.restore();
     }
@@ -5187,9 +5260,20 @@ Debug.DEFAULT_OPTIONS = {
     updateCamera(dt, interactionsEnabled) {
       if (!interactionsEnabled) {
         this.panOffset = null;
+        this.stopMiddlePan();
         return;
       }
-      if (this.tool === "pan" /* Pan */ && import_input_manager.default.mouseDown()) {
+      if (import_input_manager.default.mousePressed(import_input_manager.default.MouseButton.Middle) && !this.middlePanning && !this.isInteracting()) {
+        this.middlePanning = true;
+        if (this.tool !== "pan" /* Pan */) {
+          this.setTool("pan" /* Pan */, true);
+          this.middlePanSwitchedTool = true;
+        }
+      }
+      if (this.middlePanning && !import_input_manager.default.mouseDown(import_input_manager.default.MouseButton.Middle)) {
+        this.stopMiddlePan();
+      }
+      if (this.tool === "pan" /* Pan */ && import_input_manager.default.mouseDown() || this.middlePanning) {
         const cameraPosition = this.camera.screenToWorld(
           import_input_manager.default.mousePosition
         );
@@ -5236,6 +5320,20 @@ Debug.DEFAULT_OPTIONS = {
         this.camera.scale -= CAMERA_ZOOM_STEP;
       }
     }
+    stopMiddlePan() {
+      if (!this.middlePanning) {
+        return;
+      }
+      this.middlePanning = false;
+      this.panOffset = null;
+      if (this.middlePanSwitchedTool && this.tool === "pan" /* Pan */) {
+        this.resetTool();
+      }
+      this.middlePanSwitchedTool = false;
+    }
+    isInteracting() {
+      return !!this.draggingNodeId || !!this.resizingNodeId || !!this.creatingEdge || !!this.selectionBox;
+    }
     updatePortStates(mouse) {
       this.hoveredPort = null;
       for (const node of this.graph.nodes) {
@@ -5247,6 +5345,9 @@ Debug.DEFAULT_OPTIONS = {
           state.connectable = true;
           state.invalidReason = null;
         }
+      }
+      if (this.selectionBox) {
+        return;
       }
       if (this.creatingEdge) {
         this.ensurePortState(
@@ -5307,7 +5408,7 @@ Debug.DEFAULT_OPTIONS = {
         if (this.hoveredPort?.nodeId === node.id) {
           continue;
         }
-        const hovered = ["select" /* Select */, "resize-node" /* ResizeNode */].includes(this.tool) && pointInRectangle(mouse, {
+        const hovered = ["select" /* Select */, "resize-node" /* ResizeNode */].includes(this.tool) && !this.selectionBox && pointInRectangle(mouse, {
           position: node.position,
           size: node.size
         });
@@ -5358,7 +5459,7 @@ Debug.DEFAULT_OPTIONS = {
       for (const edge of this.graph.edges) {
         this.ensureEdgeState(edge).hovered = false;
       }
-      if (["resize-node" /* ResizeNode */, "create-edge" /* CreateEdge */].includes(this.tool) || !!this.draggingNodeId) {
+      if (["resize-node" /* ResizeNode */, "create-edge" /* CreateEdge */].includes(this.tool) || !!this.draggingNodeId || !!this.selectionBox) {
         return;
       }
       const reversedEdges = [...this.graph.edges].reverse();
@@ -5420,28 +5521,43 @@ Debug.DEFAULT_OPTIONS = {
       const hoveredNode = this.hoveredNodeId ? this.graph.nodes.find((node) => node.id === this.hoveredNodeId) ?? null : null;
       const hoveredNodeState = hoveredNode ? this.ensureNodeState(hoveredNode) : null;
       const hoveredPort = this.hoveredPort ? this.resolvePortEndpoint(this.hoveredPort) : null;
-      if (this.tool === "select" /* Select */ && import_input_manager.default.mousePressed() && !hoveredNode && !hoveredPort) {
-        this.selectNode(null);
+      const pressed = import_input_manager.default.mousePressed(import_input_manager.default.MouseButton.Left) && !this.middlePanning;
+      const down = import_input_manager.default.mouseDown(import_input_manager.default.MouseButton.Left);
+      const ctrl = import_input_manager.default.keyDown("ControlLeft");
+      const shift = import_input_manager.default.keyDown("ShiftLeft") || import_input_manager.default.keyDown("ShiftRight");
+      const multiSelect = this.options.multiSelect;
+      if (this.tool === "select" /* Select */ && pressed && !hoveredNode && !hoveredPort) {
+        const additive = multiSelect && shift;
+        if (!additive) {
+          this.applySelection([], { bringToFront: false });
+        }
+        if (multiSelect && !(ctrl && this.hoveredEdgeId)) {
+          this.selectionBox = {
+            start: (0, import_vec9.vec2)(mouse),
+            end: (0, import_vec9.vec2)(mouse),
+            baseSelection: [...this.selectedNodeIds]
+          };
+        }
       }
-      if (hoveredNode && hoveredNodeState && hoveredNodeState.selected && import_input_manager.default.mousePressed() && import_input_manager.default.keyDown("ControlLeft")) {
+      if (hoveredNode && hoveredNodeState && hoveredNodeState.selected && pressed && ctrl) {
         this.removeNode(hoveredNode.id);
         return;
       }
-      if (this.tool === "select" /* Select */ && this.hoveredEdgeId && !hoveredNode && !hoveredPort && import_input_manager.default.mousePressed() && import_input_manager.default.keyDown("ControlLeft")) {
+      if (this.tool === "select" /* Select */ && this.hoveredEdgeId && !hoveredNode && !hoveredPort && pressed && ctrl) {
         const hoveredEdge = this.findEdgeByKey(this.hoveredEdgeId);
         if (hoveredEdge) {
           this.removeEdge(hoveredEdge.a, hoveredEdge.b);
         }
         return;
       }
-      if (hoveredNode && hoveredNodeState?.deleteHovered && import_input_manager.default.mousePressed()) {
+      if (hoveredNode && hoveredNodeState?.deleteHovered && pressed) {
         this.removeNode(hoveredNode.id);
         return;
       }
-      if (this.options.capabilities.createNodes && this.tool === "create-node" /* CreateNode */ && this.createNodeTemplate && !hoveredNode && !hoveredPort && import_input_manager.default.mousePressed()) {
+      if (this.options.capabilities.createNodes && this.tool === "create-node" /* CreateNode */ && this.createNodeTemplate && !hoveredNode && !hoveredPort && pressed) {
         this.createNode(mouse);
       }
-      if (this.options.capabilities.createEdges && hoveredPort && import_input_manager.default.mousePressed()) {
+      if (this.options.capabilities.createEdges && hoveredPort && pressed) {
         const port = this.resolveNodeAndPort(hoveredPort)?.port;
         const incoming = this.findIncomingEdgesForPort(hoveredPort);
         if (hoveredPort.type === "input" /* Input */ && incoming.length > 0 && port && !this.allowsMultipleIncomingEdges(port)) {
@@ -5456,13 +5572,35 @@ Debug.DEFAULT_OPTIONS = {
           this.startCreatingEdge(hoveredPort);
         }
       }
-      if (this.options.capabilities.moveNodes && this.tool === "select" /* Select */ && hoveredNode && hoveredNodeState && !hoveredPort && !this.draggingNodeId && import_input_manager.default.mousePressed()) {
-        this.selectNode(hoveredNode.id);
-        this.draggingNodeId = hoveredNode.id;
-        hoveredNodeState.dragging = true;
-        hoveredNodeState.dragOffset = import_vec9.vec2.sub(mouse, hoveredNode.position);
+      if (this.tool === "select" /* Select */ && hoveredNode && !hoveredPort && !this.draggingNodeId && pressed) {
+        const alreadySelected = this.selectedNodeIds.includes(hoveredNode.id);
+        let startDrag = true;
+        if (multiSelect && shift) {
+          if (alreadySelected) {
+            this.applySelection(
+              this.selectedNodeIds.filter((id) => id !== hoveredNode.id),
+              { bringToFront: false }
+            );
+            startDrag = false;
+          } else {
+            this.applySelection([...this.selectedNodeIds, hoveredNode.id]);
+          }
+        } else if (multiSelect && alreadySelected) {
+          if (this.selectedNodeIds.length > 1) {
+            this.collapseSelectionTo = hoveredNode.id;
+          }
+          this.applySelection([
+            ...this.selectedNodeIds.filter((id) => id !== hoveredNode.id),
+            hoveredNode.id
+          ]);
+        } else {
+          this.applySelection([hoveredNode.id]);
+        }
+        if (startDrag && this.options.capabilities.moveNodes) {
+          this.startDraggingNodes(hoveredNode, mouse);
+        }
       }
-      if (this.options.capabilities.resizeNodes && this.tool === "resize-node" /* ResizeNode */ && hoveredNode && hoveredNodeState && hoveredNodeState.resizeHovered && !this.resizingNodeId && import_input_manager.default.mousePressed()) {
+      if (this.options.capabilities.resizeNodes && this.tool === "resize-node" /* ResizeNode */ && hoveredNode && hoveredNodeState && hoveredNodeState.resizeHovered && !this.resizingNodeId && pressed) {
         this.resizingNodeId = hoveredNode.id;
         hoveredNodeState.resizing = true;
         hoveredNodeState.resizeOffset = import_vec9.vec2.sub(
@@ -5471,22 +5609,10 @@ Debug.DEFAULT_OPTIONS = {
         );
       }
       if (this.draggingNodeId) {
-        const node = this.graph.nodes.find((n) => n.id === this.draggingNodeId);
-        const state = node ? this.ensureNodeState(node) : null;
-        if (node && state) {
-          const from = (0, import_vec9.vec2)(node.position);
-          node.position = import_vec9.vec2.sub(mouse, state.dragOffset);
-          if (this.options.snapToGrid) {
-            node.position = roundVec(node.position, this.options.gridSize);
-          }
-          if (from.x !== node.position.x || from.y !== node.position.y) {
-            this.eventBus.emit("nodeMoved", {
-              nodeId: node.id,
-              from,
-              to: (0, import_vec9.vec2)(node.position)
-            });
-          }
-        }
+        this.updateDraggingNodes(mouse);
+      }
+      if (this.selectionBox) {
+        this.updateSelectionBox(mouse);
       }
       if (this.resizingNodeId) {
         const node = this.graph.nodes.find((n) => n.id === this.resizingNodeId);
@@ -5517,14 +5643,9 @@ Debug.DEFAULT_OPTIONS = {
           hovered ? hovered.direction : null
         );
       }
-      if (!import_input_manager.default.mouseDown()) {
-        if (this.draggingNodeId) {
-          const node = this.graph.nodes.find((n) => n.id === this.draggingNodeId);
-          if (node) {
-            this.ensureNodeState(node).dragging = false;
-          }
-        }
-        this.draggingNodeId = null;
+      if (!down) {
+        this.stopDraggingNodes(true);
+        this.selectionBox = null;
         if (this.resizingNodeId) {
           const node = this.graph.nodes.find((n) => n.id === this.resizingNodeId);
           if (node) {
@@ -5535,9 +5656,148 @@ Debug.DEFAULT_OPTIONS = {
         this.stopCreatingEdge();
       }
     }
+    startDraggingNodes(node, mouse) {
+      this.draggingNodeId = node.id;
+      this.dragMoved = false;
+      this.dragStartPositions.clear();
+      for (const id of this.selectedNodeIds) {
+        const selected = this.graph.nodes.find((n) => n.id === id);
+        if (!selected) {
+          continue;
+        }
+        const state = this.ensureNodeState(selected);
+        state.dragging = true;
+        state.dragOffset = import_vec9.vec2.sub(mouse, selected.position);
+        this.dragStartPositions.set(id, (0, import_vec9.vec2)(selected.position));
+      }
+    }
+    updateDraggingNodes(mouse) {
+      const primary = this.graph.nodes.find((n) => n.id === this.draggingNodeId);
+      const primaryStart = this.draggingNodeId ? this.dragStartPositions.get(this.draggingNodeId) : void 0;
+      if (!primary || !primaryStart) {
+        return;
+      }
+      let target = import_vec9.vec2.sub(mouse, this.ensureNodeState(primary).dragOffset);
+      if (this.options.snapToGrid) {
+        target = roundVec(target, this.options.gridSize);
+      }
+      const delta = import_vec9.vec2.sub(target, primaryStart);
+      for (const [id, start] of this.dragStartPositions) {
+        const node = this.graph.nodes.find((n) => n.id === id);
+        if (!node) {
+          continue;
+        }
+        const from = (0, import_vec9.vec2)(node.position);
+        node.position = import_vec9.vec2.add(start, delta);
+        if (from.x !== node.position.x || from.y !== node.position.y) {
+          this.dragMoved = true;
+          this.eventBus.emit("nodeMoved", {
+            nodeId: node.id,
+            from,
+            to: (0, import_vec9.vec2)(node.position)
+          });
+        }
+      }
+    }
+    /**
+     * Finish dragging nodes; when `commit` is true, a click on an
+     * already-selected node that didn't move it collapses the selection to that
+     * node
+     */
+    stopDraggingNodes(commit) {
+      for (const id of this.dragStartPositions.keys()) {
+        const node = this.graph.nodes.find((n) => n.id === id);
+        if (node) {
+          this.ensureNodeState(node).dragging = false;
+        }
+      }
+      const collapseTo = this.collapseSelectionTo;
+      const moved = this.dragMoved;
+      this.draggingNodeId = null;
+      this.dragStartPositions.clear();
+      this.dragMoved = false;
+      this.collapseSelectionTo = null;
+      if (commit && collapseTo !== null && !moved) {
+        this.applySelection([collapseTo], { bringToFront: false });
+      }
+    }
+    updateSelectionBox(mouse) {
+      if (!this.selectionBox) {
+        return;
+      }
+      this.selectionBox.end = (0, import_vec9.vec2)(mouse);
+      const boxed = this.nodesInSelectionBox(this.selectionBox).filter(
+        (id) => !this.selectionBox.baseSelection.includes(id)
+      );
+      this.applySelection([...this.selectionBox.baseSelection, ...boxed], {
+        bringToFront: false
+      });
+    }
+    selectionBoxBounds(box) {
+      const min = (0, import_vec9.vec2)(
+        Math.min(box.start.x, box.end.x),
+        Math.min(box.start.y, box.end.y)
+      );
+      const max = (0, import_vec9.vec2)(
+        Math.max(box.start.x, box.end.x),
+        Math.max(box.start.y, box.end.y)
+      );
+      return { position: min, size: import_vec9.vec2.sub(max, min) };
+    }
+    /**
+     * Get the ids of nodes that overlap the selection box, in draw order
+     */
+    nodesInSelectionBox(box) {
+      const { position, size } = this.selectionBoxBounds(box);
+      if (size.x === 0 && size.y === 0) {
+        return [];
+      }
+      return this.graph.nodes.filter(
+        (node) => node.position.x <= position.x + size.x && node.position.x + node.size.x >= position.x && node.position.y <= position.y + size.y && node.position.y + node.size.y >= position.y
+      ).map((node) => node.id);
+    }
+    /**
+     * Replace the selection; the last id is the primary selection
+     *
+     * `nodeSelected` is emitted when the selection changes, or always if
+     * `force` is true. With `bringToFront`, the selected nodes are moved to the
+     * top of the draw order (keeping their relative order, with the primary
+     * selection on top)
+     */
+    applySelection(nodeIds, options = {}) {
+      const next = nodeIds.filter(
+        (id, index) => nodeIds.lastIndexOf(id) === index && this.graph.nodes.some((n) => n.id === id)
+      );
+      const changed = next.length !== this.selectedNodeIds.length || next.some((id, index) => id !== this.selectedNodeIds[index]);
+      this.selectedNodeIds = next;
+      for (const node of this.graph.nodes) {
+        this.ensureNodeState(node).selected = next.includes(node.id);
+      }
+      if ((options.bringToFront ?? true) && next.length > 0) {
+        const selected = next.map((id) => this.graph.nodes.find((n) => n.id === id)).filter((node) => !!node);
+        this.graph.nodes = [
+          ...this.graph.nodes.filter((node) => !next.includes(node.id)),
+          ...selected.slice(0, -1).sort(
+            (a, b) => this.graph.nodes.indexOf(a) - this.graph.nodes.indexOf(b)
+          ),
+          ...selected.slice(-1)
+        ];
+      }
+      if (changed || options.force) {
+        this.eventBus.emit("nodeSelected", {
+          nodeId: this.getSelectedNodeId(),
+          nodeIds: [...next]
+        });
+      }
+    }
     handleKeyboardShortcuts() {
-      if (import_input_manager.default.keyPressed("Delete") && this.selectedNodeId) {
-        this.removeNode(this.selectedNodeId);
+      if (import_input_manager.default.keyPressed("Delete") && this.selectedNodeIds.length > 0) {
+        for (const nodeId of [...this.selectedNodeIds]) {
+          const node = this.graph.nodes.find((n) => n.id === nodeId);
+          if (node && (node.deletable ?? true)) {
+            this.removeNode(nodeId);
+          }
+        }
       }
     }
     resolvePixelRatio() {
@@ -5592,13 +5852,9 @@ Debug.DEFAULT_OPTIONS = {
       }
     }
     cancelActiveInteractions() {
-      if (this.draggingNodeId) {
-        const node = this.graph.nodes.find((n) => n.id === this.draggingNodeId);
-        if (node) {
-          this.ensureNodeState(node).dragging = false;
-        }
-      }
-      this.draggingNodeId = null;
+      this.stopDraggingNodes(false);
+      this.selectionBox = null;
+      this.stopMiddlePan();
       if (this.resizingNodeId) {
         const node = this.graph.nodes.find((n) => n.id === this.resizingNodeId);
         if (node) {
@@ -6187,6 +6443,43 @@ Debug.DEFAULT_OPTIONS = {
             this.options.gridSize
           );
           this.context.stroke();
+          this.context.restore();
+        }
+      );
+    }
+    drawSelectionBox(box) {
+      const { position, size } = this.selectionBoxBounds(box);
+      if (size.x === 0 && size.y === 0) {
+        return;
+      }
+      const theme = this.options.theme;
+      this.invokeDrawCallback(
+        this.context,
+        "drawSelectionBox",
+        this.options.callbacks.drawSelectionBox,
+        {
+          position: (0, import_vec9.vec2)(position),
+          size: (0, import_vec9.vec2)(size),
+          start: (0, import_vec9.vec2)(box.start),
+          end: (0, import_vec9.vec2)(box.end),
+          nodeIds: this.nodesInSelectionBox(box)
+        },
+        () => {
+          const radius = Math.min(
+            theme.selectionBoxBorderRadius,
+            size.x / 2,
+            size.y / 2
+          );
+          this.context.save();
+          this.context.fillStyle = theme.selectionBoxFillColor;
+          roundedRect(this.context, position, size, radius);
+          this.context.fill();
+          if (theme.selectionBoxBorderWidth > 0) {
+            this.context.strokeStyle = theme.selectionBoxBorderColor;
+            this.context.lineWidth = theme.selectionBoxBorderWidth;
+            this.context.setLineDash(theme.selectionBoxBorderDash);
+            this.context.stroke();
+          }
           this.context.restore();
         }
       );
