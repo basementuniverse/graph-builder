@@ -21,6 +21,7 @@ export type GraphBuilderOptions<TNodeData = unknown, TEdgeData = unknown, TPortD
     gridSize?: number;
     snapToGrid?: boolean;
     showGrid?: boolean;
+    panKey?: string;
     camera?: Partial<CameraOptions>;
     autoStart?: boolean;
     theme?: Partial<GraphBuilderTheme>;
@@ -50,6 +51,7 @@ export type RequiredGraphBuilderOptions<TNodeData, TEdgeData, TPortData> = {
     gridSize: number;
     snapToGrid: boolean;
     showGrid: boolean;
+    panKey: string;
     autoStart: boolean;
     allowSelfConnection: boolean;
     allowMultipleIncomingEdges: boolean;

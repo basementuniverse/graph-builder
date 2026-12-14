@@ -4185,6 +4185,7 @@ Debug.DEFAULT_OPTIONS = {
         gridSize: Math.max(1, options.gridSize ?? GRID_SIZE),
         snapToGrid: options.snapToGrid ?? false,
         showGrid: options.showGrid ?? true,
+        panKey: options.panKey ?? "Space",
         autoStart: options.autoStart ?? true,
         allowSelfConnection: options.allowSelfConnection ?? false,
         allowMultipleIncomingEdges: options.allowMultipleIncomingEdges ?? false,
@@ -5221,10 +5222,10 @@ Debug.DEFAULT_OPTIONS = {
       }
       _GraphBuilder.screen = (0, import_vec9.vec2)(this.cssSize);
       const interactionsEnabled = this.isInteractionEnabled();
-      if (interactionsEnabled && import_input_manager.default.keyDown("Space") && this.tool !== "pan" /* Pan */) {
+      if (interactionsEnabled && import_input_manager.default.keyDown(this.options.panKey) && this.tool !== "pan" /* Pan */) {
         this.setTool("pan" /* Pan */, true);
       }
-      if (interactionsEnabled && import_input_manager.default.keyReleased("Space") && this.tool === "pan" /* Pan */) {
+      if (interactionsEnabled && import_input_manager.default.keyReleased(this.options.panKey) && this.tool === "pan" /* Pan */) {
         this.resetTool();
       }
       this.updateCamera(dt, interactionsEnabled);

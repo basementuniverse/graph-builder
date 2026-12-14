@@ -77,6 +77,10 @@ const builder = new GraphBuilder(canvas, {
   // Show the background grid (default: true)
   showGrid: true,
 
+  // KeyboardEvent.code for temporarily switching to pan mode (default: 'Space')
+  // For example, use 'ShiftLeft' to pan while holding the left Shift key
+  panKey: 'Space',
+
   // Start the render loop immediately (default: true)
   autoStart: true,
 
@@ -182,7 +186,7 @@ builder.setTool(ToolMode.Pan, true);
 builder.resetTool(); // returns to the tool that was active before
 ```
 
-The camera can also be panned by holding `Space` or by dragging with the middle mouse button (both temporarily switch to `Pan` mode and restore the previous tool on release), using `W/A/S/D` or the arrow keys, and zoomed with the scroll wheel.
+The camera can also be panned by holding the configured `panKey` (defaults to `Space`) or by dragging with the middle mouse button (both temporarily switch to `Pan` mode and restore the previous tool on release), using `W/A/S/D` or the arrow keys, and zoomed with the scroll wheel.
 
 Other interactions (selecting, dragging, resizing, creating nodes and edges) use the left mouse button (or touch).
 

@@ -370,6 +370,7 @@ export default class GraphBuilder<
       gridSize: Math.max(1, options.gridSize ?? GRID_SIZE),
       snapToGrid: options.snapToGrid ?? false,
       showGrid: options.showGrid ?? true,
+      panKey: options.panKey ?? 'Space',
       autoStart: options.autoStart ?? true,
       allowSelfConnection: options.allowSelfConnection ?? false,
       allowMultipleIncomingEdges: options.allowMultipleIncomingEdges ?? false,
@@ -1749,14 +1750,14 @@ export default class GraphBuilder<
 
     if (
       interactionsEnabled &&
-      InputManager.keyDown('Space') &&
+      InputManager.keyDown(this.options.panKey) &&
       this.tool !== ToolMode.Pan
     ) {
       this.setTool(ToolMode.Pan, true);
     }
     if (
       interactionsEnabled &&
-      InputManager.keyReleased('Space') &&
+      InputManager.keyReleased(this.options.panKey) &&
       this.tool === ToolMode.Pan
     ) {
       this.resetTool();

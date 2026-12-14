@@ -35,6 +35,12 @@ export type GraphBuilderOptions<
   gridSize?: number;
   snapToGrid?: boolean;
   showGrid?: boolean;
+  /**
+   * KeyboardEvent.code used to temporarily switch to pan mode.
+   *
+   * Defaults to `Space`.
+   */
+  panKey?: string;
   camera?: Partial<CameraOptions>;
   autoStart?: boolean;
   theme?: Partial<GraphBuilderTheme>;
@@ -90,6 +96,7 @@ export type RequiredGraphBuilderOptions<TNodeData, TEdgeData, TPortData> = {
   gridSize: number;
   snapToGrid: boolean;
   showGrid: boolean;
+  panKey: string;
   autoStart: boolean;
   allowSelfConnection: boolean;
   allowMultipleIncomingEdges: boolean;

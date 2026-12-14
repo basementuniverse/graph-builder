@@ -21,7 +21,7 @@ const GRID_DOT_SIZE = 8;
 const GRID_CHUNK_PADDING = GRID_DOT_SIZE;
 class GraphBuilder {
     constructor(canvas, options = {}) {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s;
         this.pixelRatio = 1;
         this.cssSize = (0, vec_1.vec2)();
         this.frameHandle = 0;
@@ -180,40 +180,41 @@ class GraphBuilder {
             gridSize: Math.max(1, (_a = options.gridSize) !== null && _a !== void 0 ? _a : constants_1.GRID_SIZE),
             snapToGrid: (_b = options.snapToGrid) !== null && _b !== void 0 ? _b : false,
             showGrid: (_c = options.showGrid) !== null && _c !== void 0 ? _c : true,
-            autoStart: (_d = options.autoStart) !== null && _d !== void 0 ? _d : true,
-            allowSelfConnection: (_e = options.allowSelfConnection) !== null && _e !== void 0 ? _e : false,
-            allowMultipleIncomingEdges: (_f = options.allowMultipleIncomingEdges) !== null && _f !== void 0 ? _f : false,
-            multiSelect: (_g = options.multiSelect) !== null && _g !== void 0 ? _g : false,
+            panKey: (_d = options.panKey) !== null && _d !== void 0 ? _d : 'Space',
+            autoStart: (_e = options.autoStart) !== null && _e !== void 0 ? _e : true,
+            allowSelfConnection: (_f = options.allowSelfConnection) !== null && _f !== void 0 ? _f : false,
+            allowMultipleIncomingEdges: (_g = options.allowMultipleIncomingEdges) !== null && _g !== void 0 ? _g : false,
+            multiSelect: (_h = options.multiSelect) !== null && _h !== void 0 ? _h : false,
             pixelRatio: options.pixelRatio,
             canConnectPorts: options.canConnectPorts,
             resolveEdgeTheme: options.resolveEdgeTheme,
-            camera: (_h = options.camera) !== null && _h !== void 0 ? _h : {},
+            camera: (_j = options.camera) !== null && _j !== void 0 ? _j : {},
             theme: { ...constants_1.DEFAULT_THEME, ...options.theme },
             effects: {
                 ...constants_1.DEFAULT_EFFECTS,
                 ...options.effects,
                 edgeDash: {
                     ...constants_1.DEFAULT_EFFECTS.edgeDash,
-                    ...(_j = options.effects) === null || _j === void 0 ? void 0 : _j.edgeDash,
+                    ...(_k = options.effects) === null || _k === void 0 ? void 0 : _k.edgeDash,
                 },
                 edgeDot: {
                     ...constants_1.DEFAULT_EFFECTS.edgeDot,
-                    ...(_k = options.effects) === null || _k === void 0 ? void 0 : _k.edgeDot,
+                    ...(_l = options.effects) === null || _l === void 0 ? void 0 : _l.edgeDot,
                     animation: {
                         ...constants_1.DEFAULT_EFFECTS.edgeDot.animation,
-                        ...(_m = (_l = options.effects) === null || _l === void 0 ? void 0 : _l.edgeDot) === null || _m === void 0 ? void 0 : _m.animation,
+                        ...(_o = (_m = options.effects) === null || _m === void 0 ? void 0 : _m.edgeDot) === null || _o === void 0 ? void 0 : _o.animation,
                     },
                 },
                 portPulse: {
                     ...constants_1.DEFAULT_EFFECTS.portPulse,
-                    ...(_o = options.effects) === null || _o === void 0 ? void 0 : _o.portPulse,
+                    ...(_p = options.effects) === null || _p === void 0 ? void 0 : _p.portPulse,
                     animation: {
                         ...constants_1.DEFAULT_EFFECTS.portPulse.animation,
-                        ...(_q = (_p = options.effects) === null || _p === void 0 ? void 0 : _p.portPulse) === null || _q === void 0 ? void 0 : _q.animation,
+                        ...(_r = (_q = options.effects) === null || _q === void 0 ? void 0 : _q.portPulse) === null || _r === void 0 ? void 0 : _r.animation,
                     },
                 },
             },
-            callbacks: (_r = options.callbacks) !== null && _r !== void 0 ? _r : {},
+            callbacks: (_s = options.callbacks) !== null && _s !== void 0 ? _s : {},
             capabilities: { ...constants_1.DEFAULT_CAPABILITIES, ...options.capabilities },
         };
         this.canvas.style.backgroundColor = this.options.theme.backgroundColor;
@@ -1096,12 +1097,12 @@ class GraphBuilder {
         GraphBuilder.screen = (0, vec_1.vec2)(this.cssSize);
         const interactionsEnabled = this.isInteractionEnabled();
         if (interactionsEnabled &&
-            input_manager_1.default.keyDown('Space') &&
+            input_manager_1.default.keyDown(this.options.panKey) &&
             this.tool !== enums_1.ToolMode.Pan) {
             this.setTool(enums_1.ToolMode.Pan, true);
         }
         if (interactionsEnabled &&
-            input_manager_1.default.keyReleased('Space') &&
+            input_manager_1.default.keyReleased(this.options.panKey) &&
             this.tool === enums_1.ToolMode.Pan) {
             this.resetTool();
         }
